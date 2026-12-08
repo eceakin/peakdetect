@@ -1,2 +1,8 @@
-idf_component_register(SRCS "drivers.c"
-                       INCLUDE_DIRS "include")
+# drivers: donanıma dokunan tek katman
+# PRIV_REQUIRES core: yalnızca .c dosyalarındaki app_config.h sabitleri için; genel başlıklar core
+# başlığı içermez, bu yüzden core'un include yolu drivers kullanıcılarına yayılmaz
+# (görev 2026-12-08_bringup-uart_boot, D2 ve C2).
+# esp_driver_uart: uart_link; esp_system: sysinfo (esp_reset_reason)
+idf_component_register(SRCS "drivers.c" "uart_link.c" "sysinfo.c"
+                       INCLUDE_DIRS "include"
+                       PRIV_REQUIRES core esp_driver_uart esp_system)

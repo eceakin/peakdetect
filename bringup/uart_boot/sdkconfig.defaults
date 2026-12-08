@@ -1,0 +1,10 @@
+# uart_boot ayarları. Üretilen sdkconfig commit'lenmez; ayarlar yalnızca bu dosyada durur.
+# ESP32-WROOM-32: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# Port yalnızca protokol satırlarını taşısın (görev 2026-12-08_bringup-uart_boot, bölüm 2):
+# 2. aşama bootloader'ın "I (29) boot: ..." satırları kapalı
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+# Uygulama log'u (ESP_LOGx, cpu_start, heap_init, sürücü mesajları) derleme zamanında kapalı
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+# Konsol varsayılan UART0'da kalır (D3); kodda printf yok. ROM açılış metni yazılımla kapatılamaz (D5).

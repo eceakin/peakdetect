@@ -84,6 +84,7 @@
 
 #define PD_UART_BAUD 115200
 #define PD_UART_TX_BUF 1024
+#define PD_UART_RX_BUF 256 /* byte, ESP-IDF RX tamponu; donanım FIFO'sundan (128 B) büyük olmalı */
 #define PD_LINE_MAX 64 /* bir metin satırının en fazla uzunluğu, \n dahil */
 
 #define PD_FRAME_SYNC 0xA5

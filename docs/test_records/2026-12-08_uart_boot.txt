@@ -1,0 +1,169 @@
+PeakDetect - Test kaydı: Adım 5.3 bring-up, uart_boot
+=====================================================
+
+Tarih      : 2026-12-08
+Testi yapan: ekip (Ece Akın kaydetti)
+Dal        : bringup/uart_boot
+Görev      : docs/gorevler/2026-12-08_bringup-uart_boot.md
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), port COM9
+ESP-IDF    : v5.5.6 (C:\esp\v5.5.6\esp-idf), esp-idf-monitor 1.11.0
+
+Bitti kriteri (yol haritası 5.3)
+--------------------------------
+Kartın EN tuşuna basınca yeni bir BOOT,... satırı geliyor ve reset sebebi doğru yazıyor.
+Ek (görev planı): porta ESP-IDF log satırı (I (...), W (...), E (...)) düşmüyor.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\uart_boot -p COM9 flash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\uart_boot -p COM9 monitor
+python tools/event_check.py --port COM9 --seconds 30 --expect BOOT=3
+
+Sonuç özeti (kullanıcının gözlemi)
+----------------------------------
+- Açılışta: BOOT,0.1.0,POWERON,0x00                         -> GEÇTİ
+- EN tuşu : yeni BOOT,0.1.0,POWERON,0x00 (ESP32'de EN = POWERON beklenir) -> GEÇTİ
+- 'r'     : BOOT,0.1.0,SW,0x00                               -> GEÇTİ (kullanıcı gözlemi)
+- I( / W( / E( ile başlayan ESP-IDF log satırı                -> YOK, GEÇTİ
+- event_check: "beklenen BOOT: 3, gelen: 3  [tamam]"         -> GEÇTİ
+  Bozuk satırlar yalnızca ROM açılış metni (27 satır, 3 reset x 9 satır). D5 gereği
+  "SONUC: SORUN VAR" beklenen sonuçtur; ölçütü etkilemez.
+
+Notlar
+------
+- Aşağıdaki monitör çıktısında üç POWERON açılışı görülüyor (açılış + EN basışları).
+  'r' ile gelen BOOT,0.1.0,SW,0x00 satırı yapıştırılan çıktıda yok; kullanıcı gözlemi olarak
+  kaydedildi. 5.9 (wdt_test) kaydında reset sebebi denemesi yinelenirken SW satırı da
+  çıktıyla birlikte kaydedilmeli.
+- Her BOOT satırından hemen önce boş bir satır var: uart_link'in açılışta gönderdiği tek '\n' (D4).
+  BOOT satırı her seferinde satır başında başlıyor.
+- ROM metni ("ets Jul 29 2019 ...", "rst:0x1 (POWERON_RESET)...", "load:...", "entry ...") her
+  reset'te geliyor; ESP32'de yazılımla kapatılamıyor (D5). 2. aşama bootloader'ın "I (..) boot:"
+  satırları yok: CONFIG_BOOTLOADER_LOG_LEVEL_NONE çalışıyor.
+- "--- 0x4008...: ... at ..." satırları idf_monitor'ün kendi adres çözümlemesidir; karttan gelmez
+  (event_check çıktısında bu satırlar yok).
+- Monitör çıktısındaki son BOOT satırının sonundaki " ,,,, Windows PowerShell 5.1" metni kopyalama
+  sırasında yeni terminal penceresinden gelmiştir; kartın çıktısı değildir.
+
+Monitör çıktısı (ham, idf.ps1 başlığı kısaltıldı)
+--------------------------------------------------
+--- esp-idf-monitor 1.11.0 on \\.\COM9 115200
+--- Quit: Ctrl+] | Menu: Ctrl+T | Help: Ctrl+T followed by Ctrl+H
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+--- 0x40080400: _invalid_pc_placeholder at C:/esp/v5.5.6/esp-idf/components/xtensa/xtensa_vectors.S:2259
+entry 0x40080574
+--- 0x40080574: call_start_cpu0 at C:/esp/v5.5.6/esp-idf/components/bootloader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,POWERON,0x00
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+--- 0x40080400: _invalid_pc_placeholder at C:/esp/v5.5.6/esp-idf/components/xtensa/xtensa_vectors.S:2259
+entry 0x40080574
+--- 0x40080574: call_start_cpu0 at C:/esp/v5.5.6/esp-idf/components/bootloader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,POWERON,0x00
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+--- 0x40080400: _invalid_pc_placeholder at C:/esp/v5.5.6/esp-idf/components/xtensa/xtensa_vectors.S:2259
+entry 0x40080574
+--- 0x40080574: call_start_cpu0 at C:/esp/v5.5.6/esp-idf/components/bootloader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,POWERON,0x00
+
+event_check çıktısı (ham; karttan gelen satırlar ve rapor)
+-----------------------------------------------------------
+PS C:\esp\peakdetect> python tools/event_check.py --port COM9 --seconds 30 --expect BOOT=3
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+satir turleri : BOOT=3
+hareketler    : WEB=0, ICE=0, FIRE=0
+bozuk satir   : 27
+   1: 'ets Jul 29 2019 12:21:46'  -> satırda boşluk ya da satır sonu karakteri var
+   3: 'rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)'  -> satırda boşluk ya da satır sonu karakteri var
+   4: 'configsip: 0, SPIWP:0xee'  -> satırda boşluk ya da satır sonu karakteri var
+   5: 'clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00'  -> satır 64 byte'tan uzun
+   6: 'mode:DIO, clock div:2'  -> satırda boşluk ya da satır sonu karakteri var
+   7: 'load:0x3fff0030,len:1396'  -> bilinmeyen satır türü: 'load:0x3fff0030'
+   8: 'load:0x40078000,len:13720'  -> bilinmeyen satır türü: 'load:0x40078000'
+   9: 'load:0x40080400,len:3008'  -> bilinmeyen satır türü: 'load:0x40080400'
+   10: 'entry 0x40080574'  -> satırda boşluk ya da satır sonu karakteri var
+   13: 'ets Jul 29 2019 12:21:46'  -> satırda boşluk ya da satır sonu karakteri var
+   15: 'rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)'  -> satırda boşluk ya da satır sonu karakteri var
+   16: 'configsip: 0, SPIWP:0xee'  -> satırda boşluk ya da satır sonu karakteri var
+   17: 'clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00'  -> satır 64 byte'tan uzun
+   18: 'mode:DIO, clock div:2'  -> satırda boşluk ya da satır sonu karakteri var
+   19: 'load:0x3fff0030,len:1396'  -> bilinmeyen satır türü: 'load:0x3fff0030'
+   20: 'load:0x40078000,len:13720'  -> bilinmeyen satır türü: 'load:0x40078000'
+   21: 'load:0x40080400,len:3008'  -> bilinmeyen satır türü: 'load:0x40080400'
+   22: 'entry 0x40080574'  -> satırda boşluk ya da satır sonu karakteri var
+   25: 'ets Jul 29 2019 12:21:46'  -> satırda boşluk ya da satır sonu karakteri var
+   27: 'rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)'  -> satırda boşluk ya da satır sonu karakteri var
+aim hizi      : -
+beklenen BOOT: 3, gelen: 3  [tamam]
+SONUC         : SORUN VAR
+
+Genel sonuç
+-----------
+5.3 bitti kriteri sağlandı: EN ile her seferinde yeni BOOT satırı geliyor, reset sebebi doğru
+(EN = POWERON, 'r' = SW). Port, ROM açılış metni dışında yalnızca protokol satırlarını taşıyor.
+
+Açık iş
+-------
+- D5: event_check, protocol.md'nin "tanınmayan satır türü atlanır" kuralına rağmen ROM satırlarını
+  bozuk sayıyor; bu yüzden canlı kartta sonuç hep "SORUN VAR". Ayrı bir tools görevinde ele alınacak.
