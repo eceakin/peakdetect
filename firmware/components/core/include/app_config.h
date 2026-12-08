@@ -100,11 +100,32 @@
 #define PD_AIM_PITCH_MIN_DDEG (-900) /* 0.1°, -90.0°; sınırlanır, sarmaz */
 #define PD_AIM_PITCH_MAX_DDEG 900    /* 0.1°, +90.0°; sınırlanır, sarmaz */
 
+/* aim_tracker: nişan hesabı (başlangıç değerleri; gerçek kartla ve oyunla ayarlanır) */
+#define PD_AIM_FREEZE_W 1500   /* 0.1 dps, |wx|+|wy|+|wz| bundan büyükse nişan donar (150 °/s: büyü hareketi) */
+#define PD_AIM_CALM_MS 50                                     /* ms, donukken bu kadar art arda sakin kalınca çözülür */
+#define PD_AIM_CALM_TICKS PD_MS_TO_TICKS(PD_AIM_CALM_MS)       /* tick, 10 */
+#define PD_AIM_LOOKBACK_MS 30                                 /* ms, donunca bu kadar önceki nişan tutulur */
+#define PD_AIM_LOOKBACK_TICKS PD_MS_TO_TICKS(PD_AIM_LOOKBACK_MS) /* tick, 6 */
+#define PD_AIM_DEADZONE_W 20   /* 0.1 dps, |w| bundan küçükse nişana eklenmez (2 °/s, bias kalıntısı kaymasın) */
+#define PD_AIM_PITCH_SHIFT 6   /* pitch += (pitch_ivme - pitch) >> 6: ivmeye çekilme, ~64 örnek = ~0.32 s */
+#define PD_AIM_ACC_GATE_MG 150 /* mg, ||a| - 1 g| bundan küçükse (el hızlanmıyor) pitch ivmeyle düzeltilir */
+#define PD_AIM_YAW_SIGN 1      /* +1 ya da -1: sensör yönü ters takıldıysa (D2, gerçek kartla doğrulanacak) */
+#define PD_AIM_PITCH_SIGN 1    /* +1 ya da -1: aynı sebeple */
+
 /* ---------------- Derleme zamanı kontrolleri ---------------- */
 #if (PD_WINDOW_MS % PD_TICK_MS) || (PD_COOLDOWN_MS % PD_TICK_MS) || \
     (PD_ABILITY_LED_MS % PD_TICK_MS) || (PD_LONG_PRESS_MS % PD_TICK_MS) || \
-    (PD_AIM_PERIOD_MS % PD_TICK_MS)
+    (PD_AIM_PERIOD_MS % PD_TICK_MS) || (PD_AIM_CALM_MS % PD_TICK_MS) || \
+    (PD_AIM_LOOKBACK_MS % PD_TICK_MS)
 #error "app_config.h: tüm süreler 5 ms'nin katı olmalı"
+#endif
+
+#if (PD_AIM_YAW_SIGN != 1 && PD_AIM_YAW_SIGN != -1) || (PD_AIM_PITCH_SIGN != 1 && PD_AIM_PITCH_SIGN != -1)
+#error "app_config.h: PD_AIM_YAW_SIGN / PD_AIM_PITCH_SIGN yalnızca +1 ya da -1 olabilir"
+#endif
+
+#if PD_AIM_LOOKBACK_TICKS < 1 || PD_AIM_LOOKBACK_TICKS > 200
+#error "app_config.h: PD_AIM_LOOKBACK_TICKS 1..200 olmalı (aim_tracker halka tamponu)"
 #endif
 
 #if PD_FRAME_LEN != 16

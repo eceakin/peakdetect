@@ -50,6 +50,7 @@ pd_add_test(test_gravity_filter)
 pd_add_test(test_gesture_classifier)
 pd_add_test(test_gesture_detector signals)
 pd_add_test(test_replay replay_lib signals)
+pd_add_test(test_aim_tracker signals)
 
 # --- Komut satırı programları ---
 add_executable(replay replay_main.c)            # replay <csv> [--sens] [--all] [-o]
