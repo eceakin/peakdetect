@@ -16,11 +16,15 @@ from __future__ import annotations
 import io
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
@@ -197,6 +201,14 @@ class TestLines(unittest.TestCase):
         ("CAL,FAIL,-32768,32767,0", "CAL", {"by": 32767}),
         ("ERR,WHOAMI", "ERR", {"fault": "WHOAMI"}),
         ("STAT,612,0,0", "STAT", {"loop_max_us": 612}),
+        # AIM: test_frame_codec.c / test_line_aim_* ile aynı satırlar
+        ("AIM,0,0\n", "AIM", {"yaw": 0, "pitch": 0}),
+        ("AIM,-125,40\n", "AIM", {"yaw": -125, "pitch": 40}),
+        ("AIM,300,-50\n", "AIM", {"yaw": 300, "pitch": -50}),
+        ("AIM,-1800,-900\n", "AIM", {"yaw": -1800, "pitch": -900}),
+        ("AIM,1799,900\n", "AIM", {"yaw": 1799, "pitch": 900}),
+        ("AIM,-1800,900\n", "AIM", {"yaw": -1800, "pitch": 900}),
+        ("AIM,-0,0", "AIM", {"yaw": 0}),  # -0, var olan _INT ile tutarlı olarak kabul
     ]
     INVALID = [
         "EVT,FIRE,2310,48215",          # alan eksik
@@ -212,6 +224,21 @@ class TestLines(unittest.TestCase):
         "",
         "EVT,ICE,1,4294967296,0",       # 32 bit sınırı
         "BOOT," + "9" * 60 + ",SW,NONE",  # 64 byte'tan uzun
+        # AIM
+        "AIM,0",                        # alan eksik
+        "AIM,0,0,0",                    # fazla alan
+        "AIM,,0",                       # boş alan
+        "AIM,1.5,0",                    # ondalık
+        "AIM,0,-2.0",                   # ondalık
+        "AIM, 0,0",                     # boşluk
+        "AIM,0,0 ",                     # sonda boşluk
+        "AIM,+5,0",                     # + işareti
+        "aim,0,0",                      # küçük harf
+        "AIM,1800,0",                   # yaw üst sınırın bir üstü
+        "AIM,-1801,0",                  # yaw alt sınırın bir altı
+        "AIM,0,901",                    # pitch üst sınırın bir üstü
+        "AIM,0,-901",                   # pitch alt sınırın bir altı
+        "AIM,32767,0",                  # int16 ucu, aralık dışı
     ]
 
     def test_valid_lines(self):
@@ -227,6 +254,35 @@ class TestLines(unittest.TestCase):
             with self.subTest(text=text):
                 with self.assertRaises(ValueError):
                     pdproto.parse_line(text)
+
+    def test_aim_fields_are_int(self):
+        ln = pdproto.parse_line("AIM,-125,40\n")
+        self.assertIs(type(ln.fields["yaw"]), int)
+        self.assertIs(type(ln.fields["pitch"]), int)
+        self.assertEqual(ln.raw, "AIM,-125,40")
+
+    def test_line_type_knows_aim(self):
+        self.assertTrue(pdproto._LINE_TYPE.match("AIM,0,0"))
+        # LOG modunda AIM gönderilmez ama akışta görülürse metin satırı olarak toplanır
+        p = pdproto.FrameParser()
+        p.feed(b"AIM,-125,40\n" + stream(frames(3)))
+        p.finish()
+        self.assertEqual(p.text_lines, ["AIM,-125,40"])
+        self.assertEqual(p.stats.frames, 3)
+
+    def test_aim_limits_match_app_config(self):
+        """pdproto'daki AIM aralıkları app_config.h'teki PD_AIM_* sabitleriyle aynı."""
+        cfg = (ROOT / "firmware/components/core/include/app_config.h").read_text(encoding="utf-8")
+
+        def define(name: str) -> int:
+            m = re.search(rf"^#define {name} \(?(-?\d+)\)?", cfg, re.MULTILINE)
+            self.assertIsNotNone(m, name)
+            return int(m.group(1))
+
+        self.assertEqual(define("PD_AIM_YAW_MIN_DDEG"), pdproto.AIM_YAW_MIN)
+        self.assertEqual(define("PD_AIM_YAW_MAX_DDEG"), pdproto.AIM_YAW_MAX)
+        self.assertEqual(define("PD_AIM_PITCH_MIN_DDEG"), pdproto.AIM_PITCH_MIN)
+        self.assertEqual(define("PD_AIM_PITCH_MAX_DDEG"), pdproto.AIM_PITCH_MAX)
 
 
 # ===========================================================================
@@ -313,6 +369,182 @@ class TestEventCheck(unittest.TestCase):
         r = event_check.check_lines(["EVT,WEB,1,5000,0", "BOOT,0.1.0,TASK_WDT,0x70",
                                      "EVT,WEB,1,100,0"])
         self.assertEqual(r.time_backwards, 0)
+
+    # ---------------- AIM ----------------
+
+    def test_aim_counted_and_min_max(self):
+        lines = [
+            "BOOT,0.1.0,POWERON,0x70\n",
+            "AIM,0,0\n",
+            "AIM,-125,40\n",
+            "AIM,300,-50\n",
+            "EVT,FIRE,2310,1000,54\n",
+            "AIM,-1800,900\n",
+        ]
+        r = event_check.check_lines(lines)
+        self.assertEqual(r.by_type["AIM"], 4)
+        self.assertEqual((r.yaw_min, r.yaw_max), (-1800, 300))
+        self.assertEqual((r.pitch_min, r.pitch_max), (-50, 900))
+        self.assertEqual(r.evt_without_aim, 0)
+        text, ok = event_check.report(r, {})
+        self.assertTrue(ok)
+        self.assertIn("aim yaw       : min=-1800, max=300", text)
+        self.assertIn("aim pitch     : min=-50, max=900", text)
+        self.assertNotIn("UYARI", text)
+        self.assertNotIn("aim hizi", text)  # dosya modunda hız yok
+        self.assertTrue(text.isascii())
+
+    def test_no_aim_no_min_max_line(self):
+        r = event_check.check_lines(["CFG,MED"])
+        self.assertIsNone(r.yaw_min)
+        text, ok = event_check.report(r, {})
+        self.assertTrue(ok)
+        self.assertNotIn("aim yaw", text)
+
+    def test_bad_aim_line_is_bad_and_not_counted(self):
+        r = event_check.check_lines(["AIM,0,0", "AIM,1800,0", "AIM,1.5,0"])
+        self.assertEqual(r.by_type["AIM"], 1)
+        self.assertEqual([b[0] for b in r.bad], [2, 3])
+        self.assertEqual((r.yaw_min, r.yaw_max), (0, 0))
+        self.assertFalse(event_check.report(r, {})[1])
+
+    def test_evt_without_aim_warns_but_exit_code_unchanged(self):
+        r = event_check.check_lines(["EVT,WEB,620,1000,12", "AIM,0,0", "EVT,ICE,1400,2000,0"])
+        self.assertEqual(r.evt_without_aim, 1)  # yalnızca ilk EVT
+        text, ok = event_check.report(r, {})
+        self.assertIn("UYARI: 1 EVT satirindan once AIM yok", text)
+        self.assertTrue(ok)
+        self.assertTrue(text.isascii())
+
+    def test_boot_resets_aim(self):
+        r = event_check.check_lines([
+            "AIM,0,0",
+            "EVT,FIRE,2310,1000,54",            # önünde AIM var
+            "BOOT,0.1.0,TASK_WDT,0x70",
+            "EVT,FIRE,2310,100,54",             # BOOT'tan sonra AIM yok -> uyarı
+            "AIM,10,10",
+            "EVT,WEB,620,200,12",               # önünde AIM var
+        ])
+        self.assertEqual(r.evt_without_aim, 1)
+
+    def test_cal_resets_aim(self):
+        """CAL,OK ve CAL,FAIL ikisi de RUN'a dönüş: önceki AIM geçersiz (protocol.md, D5)."""
+        r = event_check.check_lines([
+            "AIM,0,0",
+            "EVT,FIRE,2310,1000,54",            # önünde AIM var
+            "CAL,OK,-34,12,7",
+            "EVT,FIRE,2310,2000,54",            # CAL'dan sonra AIM yok -> uyarı
+            "AIM,10,10",
+            "EVT,WEB,620,3000,12",              # önünde AIM var
+            "CAL,FAIL,-32768,32767,0",
+            "EVT,ICE,1400,4000,0",              # CAL,FAIL'den sonra AIM yok -> uyarı
+        ])
+        self.assertEqual(r.evt_without_aim, 2)
+        text, ok = event_check.report(r, {})
+        self.assertIn("UYARI: 2 EVT satirindan once AIM yok (BOOT/CAL'dan beri)", text)
+        self.assertTrue(ok)  # yalnızca uyarı, çıkış kodu değişmez
+
+    def test_expect_aim(self):
+        r = event_check.check_lines(["AIM,0,0", "AIM,1799,900", "AIM,-1800,-900"])
+        self.assertTrue(event_check.report(r, {"AIM": 3})[1])
+        self.assertFalse(event_check.report(r, {"AIM": 2})[1])
+        self.assertEqual(event_check.parse_expect(["aim=3"]), {"AIM": 3})
+
+    # ----- AIM hızı: (n - 1) / (son AIM anı - ilk AIM anı) -----
+
+    @staticmethod
+    def timed(lines_and_times):
+        r = event_check.CheckResult(live=True)
+        for i, (text, now) in enumerate(lines_and_times, 1):
+            r.add(i, text, now)
+        return r
+
+    def test_aim_rate_first_to_last(self):
+        # Port 0. s'de açıldı, kart 10. s'de RUN'a girdi: bekleme hızı düşürmemeli
+        items = [("BOOT,0.1.0,POWERON,0x70", 0.0)]
+        items += [("AIM,0,0", 10.0 + k * 0.02) for k in range(101)]  # 101 AIM, 2.0 s
+        items += [("CFG,MED", 30.0)]
+        r = self.timed(items)
+        self.assertEqual(r.aim_timed, 101)
+        self.assertAlmostEqual(r.aim_span_s(), 2.0)
+        self.assertAlmostEqual(r.aim_rate_hz(), 50.0)
+        text, ok = event_check.report(r, {})
+        self.assertIn("aim hizi      : 50.0 Hz (101 satir, ilk-son AIM arasi 2.00 s)", text)
+        self.assertTrue(ok)
+        self.assertTrue(text.isascii())
+
+    def test_aim_rate_edge_cases_print_dash(self):
+        cases = {
+            "AIM yok": [("CFG,MED", 1.0), ("CFG,LOW", 5.0)],
+            "tek AIM": [("AIM,0,0", 1.0), ("CFG,LOW", 5.0)],
+            "sure 0": [("AIM,0,0", 3.0), ("AIM,1,1", 3.0)],
+        }
+        for name, items in cases.items():
+            with self.subTest(name):
+                r = self.timed(items)
+                self.assertIsNone(r.aim_rate_hz())
+                text, ok = event_check.report(r, {})
+                self.assertIn("aim hizi      : -", text)
+                self.assertNotIn(" Hz", text)
+                self.assertTrue(ok)
+
+    def test_aim_rate_needs_time(self):
+        # Dosya modu: alınma anı yok -> hız yok, rapor satırı yok
+        r = event_check.check_lines(["AIM,0,0"] * 100)
+        self.assertEqual(r.aim_timed, 0)
+        self.assertIsNone(r.aim_rate_hz())
+        self.assertNotIn("aim hizi", event_check.report(r, {})[0])
+
+    # ----- canlı mod: main(["--port", ...]), read_serial ve saat taklit edilir -----
+
+    def run_live(self, items, argv_extra=()):
+        """items: [(satır, alınma anı s), ...]. Dönüş: (çıkış kodu, rapor, read_serial çağrısı)"""
+        times = iter([t for _, t in items])
+        fake_time = SimpleNamespace(monotonic=lambda: next(times))
+        calls = []
+
+        def fake_read_serial(port, baud, seconds, echo):
+            calls.append((port, baud, seconds, echo))
+            for text, _ in items:
+                yield text + "\n"
+
+        out = io.StringIO()
+        with mock.patch.object(event_check, "read_serial", fake_read_serial), \
+                mock.patch.object(event_check, "time", fake_time), redirect_stdout(out):
+            rc = event_check.main(["--port", "COM5", "--quiet", *argv_extra])
+        return rc, out.getvalue(), calls
+
+    def test_live_main_reports_rate(self):
+        items = [("BOOT,0.1.0,POWERON,0x70", 0.0)]
+        items += [("AIM,-125,40", 4.0 + k * 0.02) for k in range(51)]  # 51 AIM, 1.0 s
+        items += [("EVT,FIRE,2310,48215,54", 5.5)]
+        rc, text, calls = self.run_live(items, ["--seconds", "10", "--expect", "AIM=51"])
+        self.assertEqual(calls, [("COM5", 115200, 10.0, False)])
+        self.assertEqual(rc, 0)
+        self.assertIn("aim hizi      : 50.0 Hz (51 satir, ilk-son AIM arasi 1.00 s)", text)
+        self.assertIn("beklenen AIM: 51, gelen: 51  [tamam]", text)
+        self.assertNotIn("UYARI", text)
+
+    def test_live_main_without_aim_prints_dash(self):
+        rc, text, _ = self.run_live([("BOOT,0.1.0,POWERON,0x70", 0.0),
+                                     ("EVT,WEB,620,1000,12", 1.0)])
+        self.assertEqual(rc, 0)  # uyarılar çıkış kodunu değiştirmez
+        self.assertIn("aim hizi      : -", text)
+        self.assertIn("UYARI: 1 EVT satirindan once AIM yok", text)
+
+    def test_live_main_single_aim_and_bad_line(self):
+        rc, text, _ = self.run_live([("AIM,0,0", 1.0), ("AIM,1800,0", 1.02)])
+        self.assertEqual(rc, 1)  # bozuk satır: var olan çıkış kodu mantığı
+        self.assertIn("aim hizi      : -", text)  # tek geçerli AIM
+
+    def test_file_mode_main_with_aim(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "kayit.txt"
+            f.write_text("BOOT,0.1.0,POWERON,0x70\nAIM,-125,40\nEVT,FIRE,2310,1000,54\n",
+                         encoding="ascii")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(event_check.main([str(f), "--expect", "AIM=1"]), 0)
+                self.assertEqual(event_check.main([str(f), "--expect", "AIM=2"]), 1)
 
 
 # ===========================================================================

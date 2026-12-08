@@ -1,6 +1,6 @@
 # PeakDetect – UART Protokolü
 
-Sürüm: 1 · Firmware ile birebir aynı tutulur (Adım 11 kontrol listesi).
+Sürüm: 2 · Firmware ile birebir aynı tutulur (Adım 11 kontrol listesi). Sürüm geçmişi belgenin sonunda.
 
 Bağlantı: UART0, DevKit'in USB köprüsü üzerinden, **115200 baud, 8N1**, akış kontrolü yok.
 
@@ -8,8 +8,8 @@ Port iki moddan birinde çalışır:
 
 | Mod | Ne gönderilir |
 |---|---|
-| Normal (RUN, CALIBRATE, FAULT) | Yalnızca ASCII metin satırları (Bölüm 1) |
-| LOG (butona basılı açılış) | Önce tek bir `BOOT` satırı, sonra yalnızca 16 byte'lık ikili çerçeveler (Bölüm 2) |
+| Normal (RUN, CALIBRATE, FAULT) | Yalnızca ASCII metin satırları (Bölüm 1). `AIM` satırları yalnızca RUN'da gider |
+| LOG (butona basılı açılış) | Önce tek bir `BOOT` satırı, sonra yalnızca 16 byte'lık ikili çerçeveler (Bölüm 2). `AIM` gönderilmez |
 
 Demo derlemesinde ESP-IDF'in kendi açılış ve log mesajları kapatılır; port yalnızca bu belgede tanımlanan veriyi taşır.
 
@@ -34,6 +34,7 @@ Demo derlemesinde ESP-IDF'in kendi açılış ve log mesajları kapatılır; por
 | CAL | `CAL,<result>,<bx>,<by>,<bz>` | Kalibrasyon bitince |
 | ERR | `ERR,<fault>` | Hata algılanınca |
 | STAT | `STAT,<loop_max_us>,<overruns>,<i2c_errors>` | Saniyede bir, **yalnızca debug derlemesinde** |
+| AIM | `AIM,<yaw>,<pitch>` | RUN modunda her 4 tick'te bir (20 ms, 50 Hz). CALIBRATE, FAULT ve LOG'da gönderilmez |
 
 ### Alanlar
 
@@ -53,6 +54,8 @@ Demo derlemesinde ESP-IDF'in kendi açılış ve log mesajları kapatılır; por
 | `loop_max_us` | Son 1 s'deki en uzun döngü süresi, µs |
 | `overruns` | Açılıştan beri kaçırılan tik sayısı |
 | `i2c_errors` | Açılıştan beri I²C hata sayısı |
+| `yaw` | Nişanın yatay açısı, **0.1°**, aralık **[-1800, 1799]**. + = sağa. +179.9°'yi geçince -180.0°'ye sarar (ve tersi) |
+| `pitch` | Nişanın dikey açısı, **0.1°**, aralık **[-900, 900]**. + = yukarı. Sınırlanır, sarmaz |
 
 ### Örnekler
 
@@ -64,7 +67,34 @@ EVT,WEB,620,51340,12
 CAL,OK,-34,12,7
 ERR,I2C
 STAT,612,0,0
+AIM,0,0
+AIM,-125,40
+AIM,-1800,-900
+AIM,1799,900
 ```
+
+### AIM satırı (nişan)
+
+- Sıfır noktası: `yaw` ve `pitch`, **RUN moduna her girişte bileğin baktığı yöne** göredir.
+  RUN'a iki yoldan girilir: açılışta (NVS'teki bias ile) ve kalibrasyondan dönüşte (`CAL,OK` de
+  `CAL,FAIL` de cihazı RUN'a döndürür). İkisinde de o an bilek nereye bakıyorsa orası `AIM,0,0`
+  olur. Ekrana eşleme, kazanç ve ortalama oyunda yapılır; ayar için karta yeniden yükleme gerekmez.
+- İşaret yönü (MVP duruşu, avuç aşağı): yaw + = sağa, pitch + = yukarı.
+- Aralık dışı değer hiç gönderilmez: firmware yaw'ı sarar, pitch'i sınırlar. Alıcı aralık
+  dışı ya da biçim dışı bir `AIM` satırını bozuk sayar ve atlar.
+- Satırda **zaman alanı yoktur**. Alıcı bir `EVT` geldiğinde **ondan önce gelen son `AIM`**
+  değerini kullanır. Aynı tick'te ikisi de üretilirse **önce `AIM`, sonra `EVT`** yazılır;
+  böylece EVT o tick'in nişanını kullanır.
+- Firmware nişan değerini hareket sırasında dondurabilir (ayrıntısı `aim_tracker`'da); alıcı
+  her durumda EVT'den önceki son `AIM`'i kullanır.
+- Bir `BOOT` **ya da `CAL`** satırından sonra önceki `AIM` değerleri geçersizdir (sıfır noktası
+  değişti). Alıcı yeni bir `AIM` gelene kadar nişanı bilinmiyor sayar.
+- Yaw farkı alınırken (ör. kayma düzeltmesi, ortalama) sarma açılır: fark yaw'la aynı yarı açık
+  **[-1800, 1799]** (0.1°) aralığına indirgenir; tam 180° fark -1800 olur. Örnek: 1790 → -1790
+  farkı −3580 değil, +20'dir (sağa 2°).
+- Bant genişliği: en uzun satır `AIM,-1800,-900\n` = 15 B. 15 B × 50 Hz = 750 B/s, 115200 baud
+  8N1'in (yaklaşık 11 520 B/s) yaklaşık **%6,5**'i. Diğer satırlar seyrek olduğundan RUN modundaki
+  toplam yük bunun çok az üstündedir.
 
 ---
 
@@ -113,3 +143,10 @@ Değerler **ham**dır (bias ve ölçek uygulanmamış), böylece PC tarafında f
 ## Değişiklik kuralı
 
 Bu belgeyi değiştiren aynı commit'te `frame_codec` (C) ve `pdproto.py` (Python) da güncellenir ve testleri geçer. Sürüm numarası 1 artırılır.
+
+## Sürüm geçmişi
+
+| Sürüm | Değişiklik |
+|---|---|
+| 1 | İlk sürüm: BOOT, EVT, CFG, CAL, ERR, STAT satırları ve 16 byte'lık log çerçevesi |
+| 2 | AIM satırı eklendi (`AIM,<yaw>,<pitch>`, 0.1°, RUN'da 50 Hz). İkili çerçeve değişmedi |
