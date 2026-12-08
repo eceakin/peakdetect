@@ -1,0 +1,86 @@
+---
+name: pd-gorev
+description: PeakDetect'te kod ya da belge değiştiren her iş için ekip iş akışı. Görev dosyası açar, işi doğru alt ajana verir, Claude ve Gemini incelemesini yürütür, düzeltme turlarını ve kapanışı yönetir. Kullanıcı bir modül, sürücü, servis, bring-up programı, oyun parçası ya da düzeltme istediğinde kullan.
+argument-hint: <yapılacak iş>
+---
+
+# /pd-gorev: bir işi baştan sona yürütme
+
+Sen **yöneticisin**. Kodu kendin yazmazsın: işi alt ajanlara verir, aralarındaki haberleşmeyi
+görev dosyası üzerinden yürütür, her adımın sonucunu kendin doğrularsın.
+Haberleşme kuralları: `docs/gorevler/README.md`.
+
+Yapılacak iş: $ARGUMENTS
+
+## Adım 0 – Hazırlık
+
+1. `AGENTS.md` ve `docs/gorevler/README.md` dosyalarını oku.
+2. `git status` çalıştır. Commit'lenmemiş değişiklik varsa dur ve kullanıcıya ne yapılacağını sor.
+3. `git switch main`, `git pull`, sonra `AGENTS.md`'deki adlandırmayla yeni dal aç.
+4. `${CLAUDE_SKILL_DIR}/gorev-sablonu.md` şablonundan görev dosyasını oluştur
+   (`docs/gorevler/YYYY-MM-DD_<kisa-ad>.md`). Bölüm 1'e isteği yaz.
+
+## Adım 1 – Uygulayıcıyı seç
+
+| İşin yeri | Ajan |
+|---|---|
+| `firmware/components/core/`, `host_tests/`, `tools/*.py`, `docs/` | `core-dev` |
+| `drivers/`, `services/`, `app/`, `bringup/`, `firmware/main/` | `firmware-dev` |
+| `game/` | `game-dev` |
+
+İş birden fazla katmana yayılıyorsa alt görevlere böl ve **sırayla** yürüt. İki ajan aynı anda
+aynı dosyayı düzenlemez. Paralel çalıştırma yalnızca dosya kümeleri tamamen ayrıysa yapılır.
+
+## Adım 2 – Plan ve onay
+
+1. Bölüm 2 ve 3'ü doldur: değişecek dosyalar, eklenecek sabitler, yazılacak testler,
+   protokol değişikliği olup olmadığı, "bitti" kriterleri.
+2. Planı kullanıcıya kısaca göster ve onay iste. **Onay gelmeden Adım 3'e geçme.**
+3. Onayı bölüm 3'e yaz, durumu `UYGULAMA` yap.
+
+## Adım 3 – Uygulama
+
+1. Uygulayıcı ajanı çağır. İstemde şunlar olsun: görev dosyasının yolu, onaylı plan,
+   "önce AGENTS.md'yi ve görev dosyasını oku, sonucunu bölüm 4'e yaz" talimatı.
+2. Ajan bitince testleri **kendin** yeniden çalıştır (`AGENTS.md` → Komutlar). Ajanın raporuna
+   güvenme. Sonucu bölüm 4'ün doğrulama tablosuyla karşılaştır.
+3. Test geçmiyorsa ya da bölüm 4 boşsa aynı ajanı hata çıktısıyla tekrar çağır.
+
+## Adım 4 – İnceleme (iki inceleyici paralel)
+
+1. `git add -A` çalıştır. Bu commit değildir; Gemini'nin yeni dosyaları da görmesi için gerekir.
+2. Durumu `İNCELEME` yap. `reviewer` ve `gemini-reviewer` ajanlarını **aynı anda** çağır.
+   İkisine de görev dosyasının yolunu ve tur numarasını ver.
+3. İkisi de kendi bölümüne yazınca bölüm 7'yi doldur. Her KRİTİK ve ÖNEMLİ bulgu için karar
+   ver: `DÜZELT` ya da `REDDET: <gerekçe>`. KÜÇÜK bulgular için tek satırlık toplu karar yeter.
+4. Şu durumlarda karar verme, bölüm 8'e yaz ve kullanıcıya sor:
+   - Claude ve Gemini aynı konuda çelişiyorsa.
+   - Bir bulgu öneri belgesindeki ya da `AGENTS.md`'deki bir kararı değiştirmeyi gerektiriyorsa.
+
+## Adım 5 – Düzeltme turu
+
+1. `DÜZELT` kararı olan bulgu yoksa Adım 6'ya geç.
+2. Durumu `DÜZELTME` yap. Uygulayıcıyı bulgu kimlikleriyle çağır; her bulguya bölüm 7'de
+   `DÜZELTİLDİ` ya da `İTİRAZ` ile yanıt versin.
+3. Testleri kendin yeniden çalıştır, sonra Adım 4'ü **tur 2** olarak tekrarla (iki inceleyici birden).
+4. Tur 2'den sonra hâlâ açık KRİTİK/ÖNEMLİ bulgu varsa durumu `TAKILDI` yap, kullanıcıya
+   kısa bir özet ver ve dur.
+
+## Adım 6 – Kapanış
+
+1. Son doğrulama: host testleri, Python testleri ve firmware değiştiyse `idf.ps1 build`.
+   Sonuçları bölüm 9'a yaz.
+2. `AGENTS.md`'deki "Şu anki durum" bölümünün değişmesi gerekiyorsa değişikliği öner.
+3. Kullanıcıya Türkçe özet ver: ne yapıldı, hangi kararlar verildi, testler neyi kanıtlıyor,
+   bölüm 8'de onay bekleyen ne var.
+4. `AGENTS.md` biçiminde bir commit mesajı öner. Görev dosyası da commit'e girer.
+   **Commit ve push'u kullanıcı onaylamadan yapma.** Onaydan sonra durumu `BİTTİ` yap.
+
+## Bir şey ters giderse
+
+- Bir ajan hata verip durursa aynı istemle bir kez tekrar dene; yine olmazsa kullanıcıya sor.
+- `gemini-reviewer` çalışmazsa (agy yok, giriş yapılmamış, zaman aşımı): bölüm 6'ya
+  `ÇALIŞMADI: <hata>` yaz, Claude incelemesiyle devam et ve kullanıcıya söyle. İş Gemini
+  yüzünden durmaz.
+- Kart gerektiren adımlar (karta yükleme, seri port çıktısı, ölçüm) kullanıcıya bırakılır.
+  Kullanıcının verdiği çıktı `docs/test_records/YYYY-MM-DD_<konu>.txt` dosyasına kaydedilir.

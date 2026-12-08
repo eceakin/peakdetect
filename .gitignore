@@ -1,5 +1,6 @@
 build/
 build_host/
+build_werror/
 sdkconfig.old
 __pycache__/
 *.pyc

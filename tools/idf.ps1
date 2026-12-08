@@ -1,4 +1,4 @@
-<#
+﻿<#
  idf.ps1 - idf.py'ı, ESP-IDF ortamını yalnızca bu sürece yükleyerek çalıştırır.
 
  Neden: Host testleri normal PowerShell'de gcc ile derlenir. ESP-IDF ortamı aynı terminale
