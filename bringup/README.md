@@ -68,6 +68,11 @@ bringup/<ad>/
   sayacına yazar (kalıplar `pdproto.ROM_BOOT_PREFIXES`). `uart_link` ilk satırdan önce tek `\n` gönderir, böylece
   `BOOT` satır başında başlar (D4).
 - 5.1 `blink_idf` bu kuralın dışındadır (yalnızca yükleme zincirini kanıtlar, `printf` kullanır).
+- **5.2 `led_reg` istisnası:** register dökümünü `#` ile başlayan, protokolde olmayan satırlarla
+  yazar (`# REG ...`, `# LED ...`; kullanıcı kararı, görev `2026-12-08_bringup-led_reg` bölüm 3).
+  Kalan kurallar geçerlidir: log seviyeleri NONE, `printf` yok, porta yalnızca `uart_link` yazar,
+  biçimlendirme yalnızca `bringup/led_reg/main/main.c`'dedir. `docs/protocol.md` değişmez;
+  `event_check` bu satırları bozuk sayar, bu yüzden 5.2 monitörle doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -104,7 +109,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | Sıra | Bring-up | Bitti kriteri (kısaca) | Durum |
 |---|---|---|---|
 | 5.1 | `blink_idf` | GPIO2 LED'i 1 s aralıkla yanıp sönüyor; monitörde satırlar | **Bitti** (2026-12-08): GPIO2'deki harici sarı LED ile; kanıt `docs/test_records/2026-12-08_blink_idf.txt` |
-| 5.2 | `led_reg` | Dört LED sırayla; ENABLE register'ında 2, 25, 26, 27. bitler 1 | Başlanmadı |
+| 5.2 | `led_reg` | Dört LED sırayla; ENABLE register'ında 2, 25, 26, 27. bitler 1 | **Bitti** (2026-12-08): yeşil → mavi → kırmızı → sarı, `GPIO_ENABLE=0x0E000F84`, `CHECK=OK`, EN sonrası normal açılış; kanıt `docs/test_records/2026-12-08_led_reg.txt` |
 | 5.3 | `uart_boot` | EN tuşunda yeni `BOOT,...` satırı, reset sebebi doğru | **Bitti** (2026-12-08): EN = POWERON, `r` = SW, ESP-IDF log satırı yok; kanıt `docs/test_records/2026-12-08_uart_boot.txt` |
 | 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | Başlanmadı |
 | 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | Başlanmadı |
@@ -115,6 +120,49 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | Başlanmadı |
 
 Ayrıntılı kriterler: `docs/yol-haritasi.md` Adım 5.
+
+### 5.2 `led_reg`: kartta deneme
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\led_reg build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\led_reg -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\led_reg -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; `x` ile gösterilen bitler LED dışı pinlerdir, ne olduğu
+önemli değildir):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# REG GPIO_ENABLE=0x0E00000x b2=1 b25=1 b26=1 b27=1
+# REG GPIO_OUT=0x...        (2, 25, 26, 27. bitler 0: dört LED sönük)
+# REG IO_MUX_GPIO25=0x00002800 MCU_SEL=2
+# REG GPIO_FUNC25_OUT_SEL_CFG=0x00000100 OUT_SEL=256
+  ... (26, 27, 2 için aynı iki satır)
+# REG CHECK=OK
+# LED WEB (25) ON GPIO_OUT=0x02000000
+# LED ICE (26) ON GPIO_OUT=0x04000000
+# LED FIRE (27) ON GPIO_OUT=0x08000000
+# LED ERR (2) ON GPIO_OUT=0x00000004
+# LED WEB (25) ON ...       (döngü sürer)
+```
+
+- `IO_MUX` değeri `0x00002800` beklenir: MCU_SEL = 2 (`0x2000`) ve varsayılan sürüş gücü FUN_DRV = 2
+  (`0x0800`); FUN_IE, FUN_PU, FUN_PD sürücü tarafından 0 yapılır. Değer farklı ama `MCU_SEL=2` ise
+  sorun değildir; kontrol `# REG CHECK` satırındadır.
+- `GPIO_OUT` değerlerinde LED dışı bitler 1 olabilir (ör. başka bir çıkış); önemli olan o adımdaki
+  LED'in biti.
+- Her LED 500 ms yanar, sonra sıradaki: yeşil (25) → mavi (26) → kırmızı (27) → sarı (2).
+
+**Bitti kriteri:** dört LED gözle sırayla yanıyor; `# REG GPIO_ENABLE` satırında `b2=1 b25=1 b26=1
+b27=1`; `# REG CHECK=OK`. Monitör çıktısı ve gözlem `docs/test_records/2026-12-08_led_reg.txt`'ye yazılır.
 
 ### 5.3 `uart_boot`: kartta deneme
 
