@@ -64,7 +64,8 @@ bringup/<ad>/
 - Çöküşte panik çıktısı (`Guru Meditation ...`) porta düşebilir; ardından gelen
   `BOOT,...,PANIC` satırı sebebi taşır. Alıcı tanımadığı satırı atlar.
 - ESP32'nin ROM açılış metni (`ets Jun  8 2016 ... rst:0x1 ...`) yazılımla kapatılamaz (D5);
-  her reset'te birkaç satır gelir. `uart_link` ilk satırdan önce tek `\n` gönderir, böylece
+  her reset'te birkaç satır gelir. `event_check` bu satırları bozuk saymaz, `atlanan satir`
+  sayacına yazar (kalıplar `pdproto.ROM_BOOT_PREFIXES`). `uart_link` ilk satırdan önce tek `\n` gönderir, böylece
   `BOOT` satır başında başlar (D4).
 - 5.1 `blink_idf` bu kuralın dışındadır (yalnızca yükleme zincirini kanıtlar, `printf` kullanır).
 
@@ -141,11 +142,10 @@ python tools/event_check.py --port COM9 --seconds 30 --expect BOOT=3
 reset'lemez). Ölçüt:
 
 - Raporda `beklenen BOOT: 3, gelen: 3  [tamam]`.
-- `bozuk satir` listesinde yalnızca ROM açılış satırları (`ets Jun  8 2016 ...`, `rst:...`,
-  `configsip:...` vb.) var; hiçbir `BOOT` satırı ve hiçbir `I (`/`W (`/`E (` satırı yok
-  (liste ilk 20 bozuk satırı gösterir).
-- ROM satırları `event_check`'te şimdilik bozuk sayıldığı için (görev D5; ayrı bir `tools` görevinde
-  ele alınacak) `SONUC : SORUN VAR` ve çıkış kodu 1 olabilir; bu ölçütü bozmaz.
+- `bozuk satir : 0`: hiçbir `BOOT` satırı ve hiçbir `I (`/`W (`/`E (` satırı bozuk değil.
+- `atlanan satir : 27`: ROM açılış satırları (`ets Jun  8 2016 ...`, `rst:...`, `configsip:...`
+  vb.) bozuk sayılmaz, bu sayaca gider (3 reset × 9 satır; kalıplar `pdproto.ROM_BOOT_PREFIXES`).
+- `SONUC : TAMAM`, çıkış kodu 0.
 
 ## Kanıt
 

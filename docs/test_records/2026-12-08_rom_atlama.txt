@@ -1,0 +1,53 @@
+Test kaydı: event_check ROM açılış metnini atlama (görev docs/gorevler/2026-12-08_tools-rom-atlama.md)
+Tarih: 2026-12-08
+Kart: ESP32-WROOM-32 DevKit, COM9, bringup/uart_boot yazılımı
+Yapan: Ece Akın
+Yöntem: 30 s içinde EN'e 3 kez basıldı.
+Komut: python tools/event_check.py --port COM9 --seconds 30 --expect BOOT=3
+Beklenen: bozuk satir : 0, atlanan satir : 27 (3 reset x 9 ROM satırı), BOOT=3, SONUC : TAMAM
+Sonuç: TAMAM (beklenenle aynı)
+
+--- Ham çıktı ---
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+satir turleri : BOOT=3
+hareketler    : WEB=0, ICE=0, FIRE=0
+bozuk satir   : 0
+atlanan satir : 27
+aim hizi      : -
+beklenen BOOT: 3, gelen: 3  [tamam]
+SONUC         : TAMAM

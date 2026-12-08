@@ -548,6 +548,110 @@ class TestEventCheck(unittest.TestCase):
 
 
 # ===========================================================================
+# ESP32 ROM açılış metni: atlanır, bozuk sayılmaz (konumdan bağımsız)
+# ===========================================================================
+
+# docs/test_records/2026-12-08_uart_boot.txt, event_check çıktısındaki bir resetin ROM metni (aynen)
+ROM_TEXT = [
+    "ets Jul 29 2019 12:21:46\n",
+    "\n",
+    "rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\n",
+    "configsip: 0, SPIWP:0xee\n",
+    "clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00\n",
+    "mode:DIO, clock div:2\n",
+    "load:0x3fff0030,len:1396\n",
+    "load:0x40078000,len:13720\n",
+    "load:0x40080400,len:3008\n",
+    "entry 0x40080574\n",
+    "\n",
+]
+ROM_LINES = 9  # ROM_TEXT'teki boş olmayan satır sayısı
+BOOT_LINE = "BOOT,0.1.0,POWERON,0x00\n"
+
+
+class TestRomBoot(unittest.TestCase):
+    def test_prefix_list_in_pdproto(self):
+        self.assertEqual(pdproto.ROM_BOOT_PREFIXES,
+                         ("ets ", "rst:", "configsip:", "clk_drv:", "mode:", "load:", "entry"))
+
+    def test_is_rom_boot_line_true_for_each_prefix(self):
+        for line in [l for l in ROM_TEXT if l.strip()]:
+            with self.subTest(line=line):
+                self.assertTrue(pdproto.is_rom_boot_line(line))
+        for p in pdproto.ROM_BOOT_PREFIXES:
+            with self.subTest(prefix=p):
+                self.assertTrue(pdproto.is_rom_boot_line(p + "x"))
+                self.assertTrue(pdproto.is_rom_boot_line(p + "x\r\n"))
+
+    def test_is_rom_boot_line_false(self):
+        for line in [
+            "", "\n", "\r\n",
+            "BOOT,0.1.0,POWERON,0x00", "EVT,FIRE,2310,1000,54", "AIM,0,0", "EVT,xx", "CFG,MED\n",
+            "cop satir", "xyz", "I (123) boot: ESP-IDF", "--- 0x40080400: x at y",
+            "ets", "etsJul 29", " ets Jul 29 2019", "load", "rst 0x1", "Entry 0x40080574",
+            "mode DIO", "Windows PowerShell 5.1",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(pdproto.is_rom_boot_line(line))
+
+    def test_parse_line_unchanged_for_rom_text(self):
+        # Var olan davranış: parse_line ROM satırını yine reddeder; atlama kararı araca aittir
+        for line in [l for l in ROM_TEXT if l.strip()]:
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                pdproto.parse_line(line)
+
+    def test_real_rom_text_then_boot(self):
+        r = event_check.check_lines(ROM_TEXT + [BOOT_LINE])
+        self.assertEqual(r.bad, [])
+        self.assertEqual(r.skipped, ROM_LINES)
+        self.assertEqual(r.by_type["BOOT"], 1)
+        text, ok = event_check.report(r, {"BOOT": 1})
+        self.assertTrue(ok)
+        self.assertIn("bozuk satir   : 0", text)
+        self.assertIn(f"atlanan satir : {ROM_LINES}", text)
+        self.assertTrue(text.isascii())
+
+    def test_boot_rom_boot_mid_session_reset(self):
+        # Oturum ortasında EN reseti: BOOT - ROM metni - BOOT (test kaydındaki 3 resetlik akış)
+        lines = (ROM_TEXT + [BOOT_LINE, "AIM,0,0\n", "EVT,FIRE,2310,1000,54\n"]
+                 + ROM_TEXT + [BOOT_LINE] + ROM_TEXT + [BOOT_LINE])
+        r = event_check.check_lines(lines)
+        self.assertEqual(r.bad, [])
+        self.assertEqual(r.skipped, 3 * ROM_LINES)  # test kaydı: 27 satır
+        self.assertEqual(r.by_type["BOOT"], 3)
+        self.assertTrue(event_check.report(r, {"BOOT": 3})[1])
+
+    def test_garbage_is_bad_before_and_after_boot(self):
+        lines = ["cop satir\n", BOOT_LINE, *ROM_TEXT, "I (123) boot: ESP-IDF\n", BOOT_LINE,
+                 "xyz\n"]
+        r = event_check.check_lines(lines)
+        self.assertEqual([b[0] for b in r.bad], [1, 14, 16])
+        self.assertEqual(r.skipped, ROM_LINES)
+        text, ok = event_check.report(r, {})
+        self.assertFalse(ok)
+        self.assertIn("bozuk satir   : 3", text)
+
+    def test_protocol_prefixed_bad_line_stays_bad(self):
+        r = event_check.check_lines([BOOT_LINE, "EVT,xx\n", *ROM_TEXT, "BOOT,ets \n"])
+        self.assertEqual([b[0] for b in r.bad], [2, 3 + len(ROM_TEXT)])
+        self.assertEqual(r.skipped, ROM_LINES)
+        self.assertFalse(event_check.report(r, {})[1])
+
+    def test_no_rom_reports_zero_skipped(self):
+        r = event_check.check_lines(["CFG,MED"])
+        self.assertEqual(r.skipped, 0)
+        self.assertIn("atlanan satir : 0", event_check.report(r, {})[0])
+
+    def test_live_main_rom_text_exit_ok(self):
+        items = [(l.rstrip("\n"), 0.0) for l in ROM_TEXT + [BOOT_LINE] + ROM_TEXT + [BOOT_LINE]]
+        rc, text, _ = TestEventCheck.run_live(self, items, ["--expect", "BOOT=2"])
+        self.assertEqual(rc, 0)
+        self.assertIn("bozuk satir   : 0", text)
+        self.assertIn(f"atlanan satir : {2 * ROM_LINES}", text)
+        self.assertIn("SONUC         : TAMAM", text)
+
+
+# ===========================================================================
 # Yol haritası Adım 4 bitti kriteri: C .bin -> decode.py -> CSV -> replay
 # ===========================================================================
 

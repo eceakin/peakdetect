@@ -14,6 +14,7 @@ Protokol değişirse aynı commit'te: docs/protocol.md + frame_codec.c + bu dosy
 2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT, AIM
    AIM,<yaw>,<pitch>: 0.1° birimli nişan yönü (protocol.md Sürüm 2). Aralık dışı
    değer ValueError verir: yaw [AIM_YAW_MIN, AIM_YAW_MAX], pitch [AIM_PITCH_MIN, AIM_PITCH_MAX].
+   ESP32 ROM açılış metni protokol dışıdır; is_rom_boot_line() onu tanır (ROM_BOOT_PREFIXES).
 """
 
 from __future__ import annotations
@@ -195,6 +196,22 @@ class FrameParser:
 # ---------------------------------------------------------------------------
 
 _LINE_TYPE = re.compile(r"^(BOOT|EVT|CFG|CAL|ERR|STAT|AIM),")
+
+# ESP32 ROM açılış metninin satır başları (her resette gelir, yazılımla kapatılamaz).
+# Örnek: docs/test_records/2026-12-08_uart_boot.txt. Kalıp listesi yalnızca burada tutulur.
+ROM_BOOT_PREFIXES = ("ets ", "rst:", "configsip:", "clk_drv:", "mode:", "load:", "entry")
+
+
+def is_rom_boot_line(text: str) -> bool:
+    """
+    Satır ESP32 ROM açılış metninden mi? Protokol önekiyle (BOOT, EVT, ...) başlamayan ve
+    ROM_BOOT_PREFIXES'ten biriyle başlayan satır için True. Sondaki '\\n' / '\\r\\n' kabul edilir.
+    Konuma (BOOT'tan önce/sonra) bakmaz; satırın geçerliliğini parse_line belirler.
+    """
+    s = text.rstrip("\r\n")
+    if _LINE_TYPE.match(s):
+        return False
+    return s.startswith(ROM_BOOT_PREFIXES)
 
 # AIM aralıkları, 0.1° (app_config.h: PD_AIM_YAW_MIN_DDEG ... PD_AIM_PITCH_MAX_DDEG)
 AIM_YAW_MIN = -1800    # -180.0°, dahil
