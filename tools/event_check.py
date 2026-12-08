@@ -11,7 +11,10 @@ Kullanım:
 Her satır protocol.md'ye göre kontrol edilir. Sonda:
     - satır türlerine göre sayılar (BOOT, EVT, CFG, CAL, ERR, STAT, AIM)
     - hareketlere göre sayılar (WEB, ICE, FIRE)
-    - bozuk satırlar (satır numarasıyla)
+    - bozuk satırlar (satır numarasıyla): ayrıştırılamayan ve ESP32 ROM açılış metni olmayan her satır
+    - atlanan satırlar: ESP32 ROM açılış metni (pdproto.is_rom_boot_line, kalıplar
+      pdproto.ROM_BOOT_PREFIXES). Her resette gelir; konumdan (BOOT'tan önce/sonra) bağımsız
+      atlanır ve çıkış kodunu etkilemez.
     - EVT zamanlarının ileri gittiği (t_ms azalmıyor; azalırsa araya reset girmiştir)
     - AIM varsa yaw/pitch en küçük-en büyük değerleri (0.1°)
     - önünde AIM olmayan EVT sayısı (BOOT ya da CAL'dan sonra yeniden sayılır; yalnızca UYARI)
@@ -41,6 +44,7 @@ class CheckResult:
     by_type: Counter = field(default_factory=Counter)
     by_gesture: Counter = field(default_factory=Counter)
     bad: list[tuple[int, str, str]] = field(default_factory=list)  # (satır no, metin, sebep)
+    skipped: int = 0  # atlanan ESP32 ROM açılış satırı (bozuk sayılmaz)
     time_backwards: int = 0
     _last_t: int | None = None
     # AIM istatistikleri, 0.1° (AIM gelmediyse None)
@@ -62,6 +66,9 @@ class CheckResult:
         try:
             ln = pdproto.parse_line(text)
         except ValueError as e:
+            if pdproto.is_rom_boot_line(text):
+                self.skipped += 1
+                return None
             self.bad.append((lineno, text.rstrip("\r\n"), str(e)))
             return None
         self.by_type[ln.type] += 1
@@ -130,6 +137,7 @@ def report(r: CheckResult, expect: dict[str, int]) -> tuple[str, bool]:
     out.append(f"bozuk satir   : {len(r.bad)}")
     for lineno, text, why in r.bad[:20]:
         out.append(f"   {lineno}: {text!r}  -> {why}")
+    out.append(f"atlanan satir : {r.skipped}")
     if r.time_backwards:
         out.append(f"UYARI: EVT zamani {r.time_backwards} kez geri gitti (arada reset olmus olabilir)")
     if r.yaw_min is not None:

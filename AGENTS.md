@@ -38,7 +38,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - Adım 5.1 `blink_idf` bitti; `bringup/` yapısı kuruldu (`bringup/README.md`). Kartta yerleşik LED yok:
   GPIO2'de harici sarı LED (220 Ω).
 - Adım 5.3 `uart_boot` bitti: `drivers/` içinde `uart_link` (beklemeyen satır yazma) ve `sysinfo`. Bring-up'larda
-  bootloader/uygulama log'u NONE; ESP32 ROM açılış metni kapatılamaz, `event_check` onu bozuk sayar (açık iş).
+  bootloader/uygulama log'u NONE; ESP32 ROM açılış metni kapatılamaz, `event_check` onu `atlanan` sayar (`pdproto.ROM_BOOT_PREFIXES`).
 - Sıradaki işler: Adım 5 bring-up (5.2 `led_reg`, sonra 5.4 `i2c_scan`), yeni core modülü `aim_tracker`, `game/` klasöründe ekran oyunu.
 - Bu bölümü her kilometre taşında güncelleyin.
 
