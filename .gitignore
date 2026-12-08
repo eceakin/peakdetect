@@ -2,6 +2,9 @@ build/
 build_host/
 build_werror/
 sdkconfig.old
+# Bring-up projelerinin üretilen ayarı (ayarlar commit'lenen sdkconfig.defaults'ta)
+bringup/*/sdkconfig
+bringup/*/sdkconfig.old
 __pycache__/
 *.pyc
 data/raw/

@@ -274,6 +274,9 @@ COM5 flash monitor (COM numarası Aygıt Yöneticisi'nde görünen).
 Monitörden çıkmak için **Ctrl + \]**. Yükleme "Connecting..." aşamasında
 takılırsa kartın **BOOT** tuşuna basılı tutun.
 
+Not: Bu depoda komutlar tools\idf.ps1 üzerinden çalışır (bring-up projesi
+-C bringup\\\<ad\> ile seçilir); bkz. bringup/README.md.
+
 | Sıra | Bring-up | Ne yapılır | Bitti kriteri |
 |----|----|----|----|
 | 5.1 | blink_idf | GPIO2'deki LED'i ESP-IDF'in hazır GPIO sürücüsüyle yakıp söndürün. Bu adım sadece yükleme zincirini ve kablolamayı kanıtlar. | Kartın LED'i 1 s aralıkla yanıp sönüyor; monitörde yazı görülüyor. |

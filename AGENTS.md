@@ -34,8 +34,10 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 
 - Adım 0–4 bitti: 7 core modülü, host testleri, `signals`/`replay`, Python araçları. Hepsi geçiyor.
 - Protokol Sürüm 2: `AIM` satırı tanımlandı (`line_aim`, `pdproto`, `event_check` + testler).
-- Devre kuruldu, kart elimizde. `drivers/`, `services/`, `app/` henüz boş (placeholder).
-- Sıradaki işler: Adım 5 bring-up, yeni core modülü `aim_tracker`, `game/` klasöründe ekran oyunu.
+- Devre kuruldu, kart elimizde (COM9). `drivers/`, `services/`, `app/` henüz boş (placeholder).
+- Adım 5.1 `blink_idf` bitti; `bringup/` yapısı kuruldu (`bringup/README.md`). Kartta yerleşik LED yok:
+  GPIO2'de harici sarı LED (220 Ω).
+- Sıradaki işler: Adım 5 bring-up (5.2 `led_reg`'den devam), yeni core modülü `aim_tracker`, `game/` klasöründe ekran oyunu.
 - Bu bölümü her kilometre taşında güncelleyin.
 
 ## Depo yapısı
@@ -104,6 +106,8 @@ Sürücüler için ek kurallar (öneri belgesi Bölüm 12–13):
 | Python testleri | `python -m unittest discover tools/tests -v` |
 | Firmware derleme | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 build` |
 | Karta yükleme | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -p COM5 flash` |
+| Bring-up derleme | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\<ad> build` (ör. `bringup\blink_idf`; yol depo köküne göre) |
+| Bring-up yükleme | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\<ad> -p COM9 flash` (COM numarası Aygıt Yöneticisi'nden) |
 | Oyunu açma | `game` klasöründe `python -m http.server 8000`, sonra Chrome/Edge'de `http://localhost:8000` |
 
 - `cmake` ve `ctest`'i ESP-IDF ortamı yüklü bir terminalde çalıştırma: ESP32 derleyicisini seçer ve host testleri bozulur.

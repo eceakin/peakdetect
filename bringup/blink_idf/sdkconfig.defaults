@@ -1,0 +1,3 @@
+# blink_idf ayarları. Üretilen sdkconfig commit'lenmez; ayarlar yalnızca bu dosyada durur.
+# ESP32-WROOM-32: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
