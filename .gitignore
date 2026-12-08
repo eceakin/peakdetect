@@ -4,3 +4,6 @@ sdkconfig.old
 __pycache__/
 *.pyc
 data/raw/
+
+# Claude Code kişisel ayarları (her bilgisayara özel)
+.claude/settings.local.json
