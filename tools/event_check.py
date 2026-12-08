@@ -6,13 +6,21 @@ Kullanım:
     python tools/event_check.py --port COM5               # canlı, Ctrl+C ile bitir
     python tools/event_check.py --port COM5 --seconds 60
     python tools/event_check.py kayit.txt --expect FIRE=20 --expect CFG=3
+    python tools/event_check.py kayit.txt --expect AIM=250       # AIM sayısı da beklenebilir
 
 Her satır protocol.md'ye göre kontrol edilir. Sonda:
-    - satır türlerine göre sayılar (BOOT, EVT, CFG, CAL, ERR, STAT)
+    - satır türlerine göre sayılar (BOOT, EVT, CFG, CAL, ERR, STAT, AIM)
     - hareketlere göre sayılar (WEB, ICE, FIRE)
     - bozuk satırlar (satır numarasıyla)
     - EVT zamanlarının ileri gittiği (t_ms azalmıyor; azalırsa araya reset girmiştir)
+    - AIM varsa yaw/pitch en küçük-en büyük değerleri (0.1°)
+    - önünde AIM olmayan EVT sayısı (BOOT ya da CAL'dan sonra yeniden sayılır; yalnızca UYARI)
+    - canlı modda AIM hızı (Hz): (n - 1) / (son AIM anı - ilk AIM anı), RUN'da beklenen 50 Hz.
+      Port açılışı ya da kartın geç RUN'a girmesi hızı düşürmez. n < 2 ya da süre 0 ise "-".
+      Not: ölçüm sırasında kalibrasyon ya da reset olursa (AIM gelmeyen) aradaki boşluk hızı
+      düşürür; 50 Hz kontrolünü RUN'da kesintisiz bir ölçümle yapın.
 Çıkış kodu: 0 = hiç bozuk satır yok ve --expect'ler tuttu, 1 = sorun var.
+AIM uyarıları ve AIM hızı çıkış kodunu etkilemez.
 """
 
 from __future__ import annotations
@@ -35,8 +43,20 @@ class CheckResult:
     bad: list[tuple[int, str, str]] = field(default_factory=list)  # (satır no, metin, sebep)
     time_backwards: int = 0
     _last_t: int | None = None
+    # AIM istatistikleri, 0.1° (AIM gelmediyse None)
+    yaw_min: int | None = None
+    yaw_max: int | None = None
+    pitch_min: int | None = None
+    pitch_max: int | None = None
+    evt_without_aim: int = 0  # önünde (son BOOT ya da CAL'dan beri) hiç AIM olmayan EVT
+    live: bool = False        # canlı mod: rapora AIM hızı satırı yazılır
+    aim_timed: int = 0                  # alınma anı bilinen AIM sayısı
+    aim_t_first: float | None = None    # ilk AIM'in alınma anı, s (time.monotonic)
+    aim_t_last: float | None = None     # son AIM'in alınma anı, s
+    _aim_seen: bool = False
 
-    def add(self, lineno: int, text: str) -> pdproto.Line | None:
+    def add(self, lineno: int, text: str, now: float | None = None) -> pdproto.Line | None:
+        """now: satırın alınma anı, s (canlı modda; AIM hızı için). Dosyada None."""
         if not text.strip():
             return None
         try:
@@ -51,9 +71,39 @@ class CheckResult:
             if self._last_t is not None and t < self._last_t:
                 self.time_backwards += 1
             self._last_t = t
+            if not self._aim_seen:
+                self.evt_without_aim += 1
         elif ln.type == "BOOT":
             self._last_t = None  # yeniden başlatma: zaman sıfırdan başlar
+            self._aim_seen = False  # yeniden başlatma: önceki nişan geçersiz
+        elif ln.type == "CAL":
+            self._aim_seen = False  # kalibrasyondan RUN'a dönüş: nişanın sıfır noktası değişti
+        elif ln.type == "AIM":
+            self._aim_seen = True
+            if now is not None:
+                if self.aim_t_first is None:
+                    self.aim_t_first = now
+                self.aim_t_last = now
+                self.aim_timed += 1
+            yaw, pitch = ln.fields["yaw"], ln.fields["pitch"]
+            self.yaw_min = yaw if self.yaw_min is None else min(self.yaw_min, yaw)
+            self.yaw_max = yaw if self.yaw_max is None else max(self.yaw_max, yaw)
+            self.pitch_min = pitch if self.pitch_min is None else min(self.pitch_min, pitch)
+            self.pitch_max = pitch if self.pitch_max is None else max(self.pitch_max, pitch)
         return ln
+
+    def aim_span_s(self) -> float | None:
+        """İlk ve son AIM arasındaki süre, s. İki zamanlı AIM yoksa None."""
+        if self.aim_timed < 2 or self.aim_t_first is None or self.aim_t_last is None:
+            return None
+        return self.aim_t_last - self.aim_t_first
+
+    def aim_rate_hz(self) -> float | None:
+        """AIM hızı = (n - 1) / (son - ilk), satır/s. n < 2 ya da süre <= 0 ise None."""
+        span = self.aim_span_s()
+        if span is None or span <= 0:
+            return None
+        return (self.aim_timed - 1) / span
 
 
 def check_lines(lines) -> CheckResult:
@@ -82,6 +132,18 @@ def report(r: CheckResult, expect: dict[str, int]) -> tuple[str, bool]:
         out.append(f"   {lineno}: {text!r}  -> {why}")
     if r.time_backwards:
         out.append(f"UYARI: EVT zamani {r.time_backwards} kez geri gitti (arada reset olmus olabilir)")
+    if r.yaw_min is not None:
+        out.append(f"aim yaw       : min={r.yaw_min}, max={r.yaw_max} (0.1 derece)")
+        out.append(f"aim pitch     : min={r.pitch_min}, max={r.pitch_max} (0.1 derece)")
+    if r.live:
+        rate = r.aim_rate_hz()
+        if rate is None:
+            out.append("aim hizi      : -")
+        else:
+            out.append(f"aim hizi      : {rate:.1f} Hz ({r.aim_timed} satir, ilk-son AIM arasi "
+                       f"{r.aim_span_s():.2f} s)")
+    if r.evt_without_aim:
+        out.append(f"UYARI: {r.evt_without_aim} EVT satirindan once AIM yok (BOOT/CAL'dan beri)")
     for name, want in expect.items():
         got = r.by_gesture.get(name, r.by_type.get(name, 0))
         mark = "tamam" if got == want else "HATA"
@@ -128,9 +190,9 @@ def main(argv: list[str] | None = None) -> int:
     expect = parse_expect(args.expect)
 
     if args.port:
-        r = CheckResult()
+        r = CheckResult(live=True)
         for i, text in enumerate(read_serial(args.port, args.baud, args.seconds, not args.quiet), 1):
-            r.add(i, text)
+            r.add(i, text, time.monotonic())
     else:
         with open(args.file, encoding="ascii", errors="replace") as fp:
             r = check_lines(fp)

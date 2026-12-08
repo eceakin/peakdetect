@@ -11,7 +11,9 @@ Protokol değişirse aynı commit'te: docs/protocol.md + frame_codec.c + bu dosy
      3..14 ax, ay, az, gx, gy, gz  (int16, little-endian, ham LSB)
      15    byte 1..14'ün XOR'u
 
-2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT
+2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT, AIM
+   AIM,<yaw>,<pitch>: 0.1° birimli nişan yönü (protocol.md Sürüm 2). Aralık dışı
+   değer ValueError verir: yaw [AIM_YAW_MIN, AIM_YAW_MAX], pitch [AIM_PITCH_MIN, AIM_PITCH_MAX].
 """
 
 from __future__ import annotations
@@ -192,7 +194,13 @@ class FrameParser:
 # 2) Metin satırları
 # ---------------------------------------------------------------------------
 
-_LINE_TYPE = re.compile(r"^(BOOT|EVT|CFG|CAL|ERR|STAT),")
+_LINE_TYPE = re.compile(r"^(BOOT|EVT|CFG|CAL|ERR|STAT|AIM),")
+
+# AIM aralıkları, 0.1° (app_config.h: PD_AIM_YAW_MIN_DDEG ... PD_AIM_PITCH_MAX_DDEG)
+AIM_YAW_MIN = -1800    # -180.0°, dahil
+AIM_YAW_MAX = 1799     # +179.9°; +180.0° -180.0°'ye sarar
+AIM_PITCH_MIN = -900   # -90.0°, sınırlanır
+AIM_PITCH_MAX = 900    # +90.0°, sınırlanır
 
 _INT = r"-?\d+"
 _UINT = r"\d+"
@@ -212,9 +220,10 @@ _PATTERNS = {
     "STAT": re.compile(
         rf"^STAT,(?P<loop_max_us>{_UINT}),(?P<overruns>{_UINT}),(?P<i2c_errors>{_UINT})$"
     ),
+    "AIM": re.compile(rf"^AIM,(?P<yaw>{_INT}),(?P<pitch>{_INT})$"),
 }
 _NUMERIC = {"peak_mg", "t_ms", "margin_pct", "bx", "by", "bz", "loop_max_us", "overruns",
-            "i2c_errors"}
+            "i2c_errors", "yaw", "pitch"}
 
 LINE_MAX = 64  # '\n' dahil
 
@@ -250,4 +259,10 @@ def parse_line(text: str) -> Line:
         for k in ("t_ms", "loop_max_us", "overruns", "i2c_errors"):
             if k in fields and fields[k] > 0xFFFFFFFF:
                 raise ValueError(f"{k} 32 bit sınırını aşıyor")
+    if kind == "AIM":
+        if not AIM_YAW_MIN <= fields["yaw"] <= AIM_YAW_MAX:
+            raise ValueError(f"yaw [{AIM_YAW_MIN}, {AIM_YAW_MAX}] aralığı dışında: {fields['yaw']}")
+        if not AIM_PITCH_MIN <= fields["pitch"] <= AIM_PITCH_MAX:
+            raise ValueError(
+                f"pitch [{AIM_PITCH_MIN}, {AIM_PITCH_MAX}] aralığı dışında: {fields['pitch']}")
     return Line(kind, fields, s)

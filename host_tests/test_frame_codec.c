@@ -266,6 +266,69 @@ static void test_return_value_is_length(void)
     TEST_ASSERT_EQUAL_CHAR('\n', line[n - 1]);
 }
 
+/* ---------- AIM (tools/tests/test_tools.py ile aynı örnek satırlar) ---------- */
+
+/* En uzun AIM satırı: "AIM,-1800,-900\n" = 15 karakter */
+#define AIM_LONGEST_LEN 15
+
+static void test_line_aim_examples(void)
+{
+    TEST_ASSERT_EQUAL_INT(8, line_aim(line, sizeof line, 0, 0));
+    TEST_ASSERT_EQUAL_STRING("AIM,0,0\n", line);
+
+    TEST_ASSERT_EQUAL_INT(12, line_aim(line, sizeof line, -125, 40));
+    TEST_ASSERT_EQUAL_STRING("AIM,-125,40\n", line);
+
+    TEST_ASSERT_EQUAL_INT(12, line_aim(line, sizeof line, 300, -50));
+    TEST_ASSERT_EQUAL_STRING("AIM,300,-50\n", line);
+}
+
+/* Sınırların tam üstü: yaw -1800 ve 1799, pitch -900 ve 900 geçerli */
+static void test_line_aim_limits(void)
+{
+    TEST_ASSERT_EQUAL_INT(AIM_LONGEST_LEN,
+                          line_aim(line, sizeof line, PD_AIM_YAW_MIN_DDEG, PD_AIM_PITCH_MIN_DDEG));
+    TEST_ASSERT_EQUAL_STRING("AIM,-1800,-900\n", line);
+
+    TEST_ASSERT_EQUAL_INT(13,
+                          line_aim(line, sizeof line, PD_AIM_YAW_MAX_DDEG, PD_AIM_PITCH_MAX_DDEG));
+    TEST_ASSERT_EQUAL_STRING("AIM,1799,900\n", line);
+
+    TEST_ASSERT_EQUAL_INT(14,
+                          line_aim(line, sizeof line, PD_AIM_YAW_MIN_DDEG, PD_AIM_PITCH_MAX_DDEG));
+    TEST_ASSERT_EQUAL_STRING("AIM,-1800,900\n", line);
+}
+
+/* Sınırların bir adım dışı ve int16 uçları: -1 */
+static void test_line_aim_out_of_range(void)
+{
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, PD_AIM_YAW_MAX_DDEG + 1, 0)); /* 1800 */
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, PD_AIM_YAW_MIN_DDEG - 1, 0)); /* -1801 */
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, 0, PD_AIM_PITCH_MAX_DDEG + 1)); /* 901 */
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, 0, PD_AIM_PITCH_MIN_DDEG - 1)); /* -901 */
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, INT16_MAX, 0));
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, INT16_MIN, 0));
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, 0, INT16_MAX));
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(line, sizeof line, 0, INT16_MIN));
+}
+
+static void test_line_aim_null_buffer(void)
+{
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(NULL, sizeof line, 0, 0));
+}
+
+/* Tampon: 15 karakter + NUL = 16 byte tam sığar, 15 byte sığmaz */
+static void test_line_aim_small_buffer(void)
+{
+    char buf[AIM_LONGEST_LEN + 1];
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(buf, AIM_LONGEST_LEN, PD_AIM_YAW_MIN_DDEG,
+                                       PD_AIM_PITCH_MIN_DDEG));
+    TEST_ASSERT_EQUAL_INT(AIM_LONGEST_LEN, line_aim(buf, sizeof buf, PD_AIM_YAW_MIN_DDEG,
+                                                    PD_AIM_PITCH_MIN_DDEG));
+    TEST_ASSERT_EQUAL_STRING("AIM,-1800,-900\n", buf);
+    TEST_ASSERT_EQUAL_INT(-1, line_aim(buf, 0, 0, 0));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -290,5 +353,11 @@ int main(void)
     RUN_TEST(test_too_small_buffer_returns_minus_one);
     RUN_TEST(test_line_longer_than_max_returns_minus_one);
     RUN_TEST(test_return_value_is_length);
+    /* AIM satırı */
+    RUN_TEST(test_line_aim_examples);
+    RUN_TEST(test_line_aim_limits);
+    RUN_TEST(test_line_aim_out_of_range);
+    RUN_TEST(test_line_aim_null_buffer);
+    RUN_TEST(test_line_aim_small_buffer);
     return UNITY_END();
 }

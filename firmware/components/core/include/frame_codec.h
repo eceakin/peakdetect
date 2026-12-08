@@ -2,7 +2,7 @@
  * frame_codec.h - UART protokolünün C tarafı (docs/protocol.md ile birebir)
  *
  * 1) 16 byte'lık ham veri çerçevesi (LOG modu): paketleme / çözme
- * 2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT
+ * 2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT, AIM
  *
  * Donanıma dokunmaz: çıktı bir tampona yazılır, gönderme işini
  * uart_link sürücüsü yapar. Bu yüzden PC'de test edilebilir.
@@ -84,6 +84,13 @@ int line_err(char *buf, size_t size, fault_t f);
 /* STAT,<loop_max_us>,<overruns>,<i2c_errors> */
 int line_stat(char *buf, size_t size, uint32_t loop_max_us, uint32_t overruns,
               uint32_t i2c_errors);
+
+/* AIM,<yaw>,<pitch>   ikisi de 0.1° (RUN moduna her girişteki bilek yönüne göre;
+ * açılış ya da CAL,OK/CAL,FAIL dönüşü, docs/protocol.md "AIM satırı")
+ *  yaw_ddeg   : [PD_AIM_YAW_MIN_DDEG, PD_AIM_YAW_MAX_DDEG], + = sağa
+ *  pitch_ddeg : [PD_AIM_PITCH_MIN_DDEG, PD_AIM_PITCH_MAX_DDEG], + = yukarı
+ * Aralık dışı değerde -1 döner; sarma/sınırlama çağıranın (aim_tracker) işidir. */
+int line_aim(char *buf, size_t size, int16_t yaw_ddeg, int16_t pitch_ddeg);
 
 /* Ad tabloları (geçersiz değerde NULL döner) */
 const char *gesture_name(gesture_t g);

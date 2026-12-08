@@ -33,6 +33,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 ## Şu anki durum (8 Aralık 2026)
 
 - Adım 0–4 bitti: 7 core modülü, host testleri, `signals`/`replay`, Python araçları. Hepsi geçiyor.
+- Protokol Sürüm 2: `AIM` satırı tanımlandı (`line_aim`, `pdproto`, `event_check` + testler).
 - Devre kuruldu, kart elimizde. `drivers/`, `services/`, `app/` henüz boş (placeholder).
 - Sıradaki işler: Adım 5 bring-up, yeni core modülü `aim_tracker`, `game/` klasöründe ekran oyunu.
 - Bu bölümü her kilometre taşında güncelleyin.

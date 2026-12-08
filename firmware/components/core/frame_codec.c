@@ -189,3 +189,14 @@ int line_stat(char *buf, size_t size, uint32_t loop_max_us, uint32_t overruns,
                      overruns, i2c_errors);
     return finish(n, size);
 }
+
+int line_aim(char *buf, size_t size, int16_t yaw_ddeg, int16_t pitch_ddeg)
+{
+    /* Aralık burada yalnızca denetlenir; sarma (yaw) ve sınırlama (pitch) üreticinin işidir */
+    if (buf == NULL || yaw_ddeg < PD_AIM_YAW_MIN_DDEG || yaw_ddeg > PD_AIM_YAW_MAX_DDEG ||
+        pitch_ddeg < PD_AIM_PITCH_MIN_DDEG || pitch_ddeg > PD_AIM_PITCH_MAX_DDEG) {
+        return -1;
+    }
+    int n = snprintf(buf, size, "AIM,%d,%d\n", (int)yaw_ddeg, (int)pitch_ddeg);
+    return finish(n, size);
+}

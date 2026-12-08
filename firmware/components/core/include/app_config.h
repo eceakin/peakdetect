@@ -91,9 +91,18 @@
 
 #define PD_NET_QUEUE_LEN 8 /* opsiyonel Wi-Fi olay kuyruğu */
 
+/* ---------------- Nişan (AIM satırı, docs/protocol.md) ---------------- */
+#define PD_AIM_PERIOD_MS 20                                  /* ms, RUN modunda AIM periyodu (50 Hz) */
+#define PD_AIM_PERIOD_TICKS PD_MS_TO_TICKS(PD_AIM_PERIOD_MS) /* tick, 4 */
+#define PD_AIM_YAW_MIN_DDEG (-1800)  /* 0.1°, -180.0° (dahil) */
+#define PD_AIM_YAW_MAX_DDEG 1799     /* 0.1°, +179.9°; +180.0° geçilince -180.0°'ye sarar */
+#define PD_AIM_PITCH_MIN_DDEG (-900) /* 0.1°, -90.0°; sınırlanır, sarmaz */
+#define PD_AIM_PITCH_MAX_DDEG 900    /* 0.1°, +90.0°; sınırlanır, sarmaz */
+
 /* ---------------- Derleme zamanı kontrolleri ---------------- */
 #if (PD_WINDOW_MS % PD_TICK_MS) || (PD_COOLDOWN_MS % PD_TICK_MS) || \
-    (PD_ABILITY_LED_MS % PD_TICK_MS) || (PD_LONG_PRESS_MS % PD_TICK_MS)
+    (PD_ABILITY_LED_MS % PD_TICK_MS) || (PD_LONG_PRESS_MS % PD_TICK_MS) || \
+    (PD_AIM_PERIOD_MS % PD_TICK_MS)
 #error "app_config.h: tüm süreler 5 ms'nin katı olmalı"
 #endif
 
