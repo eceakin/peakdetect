@@ -9,6 +9,12 @@
    powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 build
    powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -p COM5 flash
 
+ Bring-up projeleri (bringup/<ad>/) -C ile seçilir; yol depo köküne göredir:
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\blink_idf build
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\blink_idf -p COM9 flash
+ -C ya da --project-dir verilirse betik depo kökünde çalışır; verilmezse firmware/ klasöründe.
+ Bitişik yazım da tanınır: -Cbringup\blink_idf (büyük harf C; algılama büyük/küçük harf duyarlı).
+
  Her bilgisayarda bir kez, ESP-IDF ortamını başlatan betiğin yolu kaydedilir:
    1) ESP-IDF yeni kurucuyla (EIM) kurulduysa başlatma betiği şöyledir:
         C:\Espressif\tools\Microsoft.v5.5.6.PowerShell_profile.ps1
@@ -31,6 +37,17 @@ if (-not $export -or -not (Test-Path $export)) {
 # ESP-IDF ortamını bu sürece yükle (çıktısı gizlenir)
 . $export | Out-Null
 
-Set-Location (Join-Path $PSScriptRoot '..\firmware')
+# Proje klasörü: -C / --project-dir verildiyse yol depo köküne göre çözülsün diye depo kökünde,
+# verilmediyse eskisi gibi firmware/ klasöründe çalış. Tanınan biçimler: "-C <yol>", bitişik "-C<yol>",
+# "--project-dir <yol>", "--project-dir=<yol>". -clike büyük/küçük harf duyarlıdır; "-C*" kalıbı yalnızca
+# tek tireden sonra büyük C ile başlayan argümanı yakalar ("--" ile başlayanları yakalamaz).
+$projeVerildi = [bool]($args | Where-Object {
+    ("$_" -clike '-C*') -or ("$_" -ceq '--project-dir') -or ("$_" -clike '--project-dir=*')
+})
+if ($projeVerildi) {
+    Set-Location (Join-Path $PSScriptRoot '..')
+} else {
+    Set-Location (Join-Path $PSScriptRoot '..\firmware')
+}
 idf.py @args
 exit $LASTEXITCODE

@@ -20,7 +20,7 @@
 #define PD_PIN_LED_WEB 25  /* yeşil, 220 Ω */
 #define PD_PIN_LED_ICE 26  /* mavi, 100 Ω  */
 #define PD_PIN_LED_FIRE 27 /* kırmızı, 220 Ω */
-#define PD_PIN_LED_ERR 2   /* kart üstü LED */
+#define PD_PIN_LED_ERR 2   /* harici sarı LED, 220 Ω (kartta yerleşik LED yok; D6, 5.1 test kaydı) */
 #define PD_LED_ON_LEVEL 1
 
 /* ---------------- Buzzer (LEDC PWM) ---------------- */

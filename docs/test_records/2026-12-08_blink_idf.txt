@@ -1,0 +1,47 @@
+PeakDetect - Test kaydı: Adım 5.1 bring-up, blink_idf
+=====================================================
+
+Tarih      : 2026-12-08
+Testi yapan: ekip (Ece Akın kaydetti)
+Dal        : bringup/blink_idf
+Görev      : docs/gorevler/2026-12-08_bringup-blink_idf.md
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), port COM9
+
+Bitti kriteri (yol haritası 5.1)
+--------------------------------
+Kartın LED'i 1 s aralıkla yanıp sönüyor; monitörde yazı görülüyor.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\blink_idf -p COM9 flash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\blink_idf -p COM9 monitor
+
+Seri çıktı (gözlem)
+-------------------
+- Açılışta başlık satırı geldi: "blink_idf: GPIO2, 1000 ms".
+- Ardından saniyede bir "LED 1 (n=...)" / "LED 0 (n=...)" satırları geldi; n atlamadan artıyor.
+- EN tuşuna basınca başlık satırı yeniden geldi ve n 1'den başladı.
+Sonuç: GEÇTİ (beklendiği gibi).
+
+LED gözlemi
+-----------
+1) Kartta GPIO2'ye bağlı yerleşik LED YOK. Kart DevKitC tipi; üzerinde yalnızca güç LED'i var.
+   Bu yüzden ilk denemede GPIO2'de görülebilen bir LED yoktu.
+2) GPIO2 geçici olarak yeşil LED'e (normalde GPIO25'te) bağlandı: LED 1 s yanık, 1 s sönük.
+   Sonra kablo GPIO25'e geri takıldı (kablolama 5.0'daki hâline döndü).
+3) GPIO2'ye kalıcı harici sarı LED eklendi:
+      GPIO2 -> 220 Ω -> sarı LED uzun bacak; kısa bacak -> GND
+   blink_idf ile sarı LED de 1 s aralıkla yanıp sönüyor.
+Sonuç: GEÇTİ.
+
+Genel sonuç
+-----------
+5.1 bitti kriteri sağlandı: yükleme zinciri (idf.ps1 -C ... flash) ve seri port çalışıyor,
+GPIO2 çıkışı 1 s aralıkla değişiyor.
+
+Donanım değişikliği / izlenecek karar
+-------------------------------------
+- Kartta yerleşik hata LED'i yok. GPIO2'ye 220 Ω dirençle harici sarı LED eklendi ve
+  blink_idf ile doğrulandı (görev dosyası bölüm 8, D6).
+- board_pins.h'te PD_PIN_LED_ERR yorumu güncellendi (değer aynı: 2).
+- Öneri belgesi ve rapordaki "On-board LED" satırı "harici sarı LED, GPIO2" olarak düzeltilecek.
