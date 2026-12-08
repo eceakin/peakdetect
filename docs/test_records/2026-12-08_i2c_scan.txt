@@ -1,0 +1,94 @@
+Test kaydı: 5.4 i2c_scan – I²C master sürücüsü ve adres taraması (görev docs/gorevler/2026-12-08_bringup-i2c_scan.md)
+Tarih: 2026-12-08
+Kart: ESP32-WROOM-32 DevKit, COM9; MPU-6500 modülü SDA = GPIO21, SCL = GPIO22, AD0 = GND
+Yapan: Ece Akın
+Komutlar:
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\i2c_scan -p COM9 flash
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\i2c_scan -p COM9 monitor
+
+Bitti kriteri: 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor.
+Sonuç: TAMAM. 17 tur, hepsinde FOUND 0x68 / TOTAL=1 / ERR=0 / CHECK=OK (17. tur kayıt
+kesildiği için yarım: yalnızca FOUND 0x68 satırı görüldü).
+
+TIMEOUT_MS=20 notu: app_config.h'teki PD_I2C_TIMEOUT_MS = 2 değişmedi. i2c_bus.c bu değeri
+FreeRTOS tick'ine yukarı yuvarlayıp 1 tick ekliyor (I2C_BUS_WAIT_TICKS / I2C_BUS_WAIT_MS), çünkü
+ESP-IDF zaman aşımını pdMS_TO_TICKS() ile tick'e çeviriyor ve CONFIG_FREERTOS_HZ = 100'de 2 ms = 0 tick
+olurdu. 100 Hz'de (2 + 9) / 10 + 1 = 2 tick = 20 ms. Satırdaki değer bu fiili beklemedir.
+
+AÇIK BULGU (monitör kaynaklı bozulma, kart tarafı temiz görünüyor):
+- idf monitor'de 5. ve 6. turların başında 64'er bozuk karakter (�) göründü; satır başındaki "# "
+  (5. turda) ve "#" (6. turda) kayboldu. 5.2 led_reg kaydında da aynı tür bir bozulma görülmüştü.
+- Kullanıcı aynı programı monitör kapalıyken pyserial ile 60 s ham okudu (DTR/RTS kapalı):
+  836 byte, 0 ASCII dışı byte. Bozulma büyük olasılıkla idf monitor / terminal kaynaklı.
+- 5.10 stream'de checksum ve sıra numarasıyla yeniden bakılacak.
+
+--- Ham çıktı (idf monitor, kullanıcının yapıştırdığı) ---
+BOOT,0.1.0,POWERON,0x00
+# I2C CFG SDA=21 SCL=22 HZ=400000 TIMEOUT_MS=20
+# I2C INIT ESP_OK
+# I2C SCAN 1 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 2 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 3 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 4 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+����������������������������������������������������������������I2C SCAN 5 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+���������������������������������������������������������������� I2C SCAN 6 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 7 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 8 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 9 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 10 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 11 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 12 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 13 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 14 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 15 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 16 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 17 0x08-0x77
+# I2C FOUND 0x68
