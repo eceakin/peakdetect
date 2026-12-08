@@ -12,6 +12,25 @@ Haberleşme kuralları: `docs/gorevler/README.md`.
 
 Yapılacak iş: $ARGUMENTS
 
+## Seviye: varsayılan HIZLI
+
+Ekip kararı: her iş **HIZLI** seviyede yürür. Kullanıcı açıkça "tam" derse o iş **TAM**
+seviyede yürür (aşağıdaki Adım 0–6 eksiksiz). Seviyeyi görev dosyasının durum satırına yaz.
+
+HIZLI seviyede Adım 0–6'dan farklı olanlar:
+- **Plan onayı yok:** planı 3–6 satırla göster ve beklemeden başla. Yalnızca paylaşılan bir
+  dosyaya (`app_config.h`, `pd_types.h`, `board_pins.h`, `docs/protocol.md`) ya da bitmiş bir
+  modüle dokunulacaksa onay iste.
+- **Uygulayıcı** her zamanki modeliyle (Opus) çağrılır.
+- **İnceleme tek tur ve yalnızca `reviewer`;** Gemini çağrılmaz. Yalnızca KRİTİK ve ÖNEMLİ
+  bulgular düzeltilir, KÜÇÜK bulgular bölüm 8'e not olarak düşer. Düzeltmeden sonra yeniden
+  inceleme yok; testleri sen çalıştırırsın.
+- **Doğrulama** yalnızca etkilenen şeyler: bring-up işinde o bring-up'ın derlemesi; ana
+  firmware ve host testleri yalnızca `drivers/` ya da `core/` değiştiyse; Python testleri
+  yalnızca `tools/` değiştiyse.
+- **Görev dosyası kısa:** bölüm 1, 3, 4, 8 ve 9 yeterli; boş bölümleri sil.
+- Her iş ayrı görev, ayrı dal ve ayrı PR'dır (işler birleştirilmez).
+
 ## Adım 0 – Hazırlık
 
 1. `AGENTS.md` ve `docs/gorevler/README.md` dosyalarını oku.
