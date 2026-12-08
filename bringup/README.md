@@ -73,6 +73,10 @@ bringup/<ad>/
   Kalan kurallar geçerlidir: log seviyeleri NONE, `printf` yok, porta yalnızca `uart_link` yazar,
   biçimlendirme yalnızca `bringup/led_reg/main/main.c`'dedir. `docs/protocol.md` değişmez;
   `event_check` bu satırları bozuk sayar, bu yüzden 5.2 monitörle doğrulanır.
+- **5.4 `i2c_scan` istisnası:** aynı kural, tarama sonucunu `# I2C ...` satırlarıyla yazar
+  (kullanıcı kararı, görev `2026-12-08_bringup-i2c_scan`). Biçimlendirme yalnızca
+  `bringup/i2c_scan/main/main.c`'dedir; `i2c_bus` sürücüsü yazdırma yapmaz. 5.4 de monitörle
+  doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -111,7 +115,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.1 | `blink_idf` | GPIO2 LED'i 1 s aralıkla yanıp sönüyor; monitörde satırlar | **Bitti** (2026-12-08): GPIO2'deki harici sarı LED ile; kanıt `docs/test_records/2026-12-08_blink_idf.txt` |
 | 5.2 | `led_reg` | Dört LED sırayla; ENABLE register'ında 2, 25, 26, 27. bitler 1 | **Bitti** (2026-12-08): yeşil → mavi → kırmızı → sarı, `GPIO_ENABLE=0x0E000F84`, `CHECK=OK`, EN sonrası normal açılış; kanıt `docs/test_records/2026-12-08_led_reg.txt` |
 | 5.3 | `uart_boot` | EN tuşunda yeni `BOOT,...` satırı, reset sebebi doğru | **Bitti** (2026-12-08): EN = POWERON, `r` = SW, ESP-IDF log satırı yok; kanıt `docs/test_records/2026-12-08_uart_boot.txt` |
-| 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | Başlanmadı |
+| 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | **Bitti** (2026-12-08): 17 turun hepsinde `FOUND 0x68`, `TOTAL=1 ERR=0`, `CHECK=OK`; kanıt `docs/test_records/2026-12-08_i2c_scan.txt` |
 | 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | Başlanmadı |
 | 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Başlanmadı |
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | Başlanmadı |
@@ -194,6 +198,47 @@ reset'lemez). Ölçüt:
 - `atlanan satir : 27`: ROM açılış satırları (`ets Jun  8 2016 ...`, `rst:...`, `configsip:...`
   vb.) bozuk sayılmaz, bu sayaca gider (3 reset × 9 satır; kalıplar `pdproto.ROM_BOOT_PREFIXES`).
 - `SONUC : TAMAM`, çıkış kodu 0.
+
+### 5.4 `i2c_scan`: kartta deneme
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\i2c_scan build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\i2c_scan -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\i2c_scan -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; tarama 5 s'de bir tekrarlanır, sayaç artar):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# I2C CFG SDA=21 SCL=22 HZ=400000 TIMEOUT_MS=20
+# I2C INIT ESP_OK
+# I2C SCAN 1 0x08-0x77
+# I2C FOUND 0x68
+# I2C TOTAL=1 ERR=0
+# I2C CHECK=OK
+# I2C SCAN 2 0x08-0x77
+  ...
+```
+
+- `TIMEOUT_MS=20`: `PD_I2C_TIMEOUT_MS` (2 ms) FreeRTOS tick'ine (100 Hz, 10 ms) yukarı yuvarlanıp
+  1 tick eklenmiş hâlidir (`i2c_bus.c` dosya başı). Yalnızca hata durumunda beklenir.
+- Tarama `i2c_master_probe` ile 100 kHz'de yapılır (ESP-IDF böyle yapar); 400 kHz cihaz
+  işlemlerinde (5.5) kullanılır.
+- `# I2C FOUND` hiç yoksa (`TOTAL=0`): SDA/SCL kabloları, modülün 3.3 V/GND beslemesi, pull-up'lar.
+  `# I2C ERR ... ESP_ERR_TIMEOUT` satırları: hat düşükte takılı ya da pull-up yok.
+  `0x69` görünürse AD0 GND'ye değil 3.3 V'a bağlıdır.
+- Kablo çıkarılıp takılarak bir sonraki taramada `CHECK=FAIL` → `CHECK=OK` geçişi görülebilir.
+
+**Bitti kriteri:** her taramada yalnızca `# I2C FOUND 0x68`, `# I2C TOTAL=1 ERR=0`, `# I2C CHECK=OK`.
+Monitör çıktısı `docs/test_records/2026-12-08_i2c_scan.txt`'ye yazılır.
 
 ## Kanıt
 
