@@ -3,6 +3,7 @@
 //   { type: 'aim', x, y }
 //   { type: 'spell', gesture: 'WEB' | 'ICE' | 'FIRE' }
 //   { type: 'recenter' }
+//   { type: 'restart' }
 // 3.3'te Web Serial baglantisi da ayni hub.emit(...) arayuzune takilacak.
 
 const KEY_TO_GESTURE = Object.freeze({
@@ -71,6 +72,12 @@ export function attachMouseKeyboard(canvas, hub) {
       ev.preventDefault();
       if (ev.repeat) return;
       hub.emit({ type: 'recenter' });
+      return;
+    }
+
+    if (ev.code === 'Enter' || ev.key === 'Enter') {
+      if (ev.repeat) return;
+      hub.emit({ type: 'restart' });
       return;
     }
 

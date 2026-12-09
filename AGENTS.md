@@ -54,6 +54,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - `button_handler` core modülü eklendi (14 test); servis katmanı (GPIO4 ISR bayrağı + 200 Hz seviye örnekleme) sonra.
 - `feedback_player` core modülü eklendi (23 test); servis katmanı (led + buzzer sürücülerine bağlama) sonra.
 - Ekran oyunu iskeleti (game/): protocol.js, aim_map.js, fare/klavye girişi.
+- Oyun mantığı (game_logic.js) eklendi: M1 – oyun fare ve klavyeyle oynanıyor.
 - Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.
