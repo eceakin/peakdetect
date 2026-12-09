@@ -59,6 +59,8 @@
 #define PD_GYRO_BIAS_LIMIT_LSB 1310 /* |bias| > ~20 °/s ise kayıt geçersiz */
 #define PD_ACCEL_SCALE_MIN_Q10 973  /* 0.95 */
 #define PD_ACCEL_SCALE_MAX_Q10 1075 /* 1.05 */
+#define PD_CALIB_SETTLE_MS 500     /* ms, uzun basıştan sonra bırakma hareketi için bekleme (örnekler yok sayılır) */
+#define PD_CALIB_SETTLE_TICKS PD_MS_TO_TICKS(PD_CALIB_SETTLE_MS) /* tick, 100 */
 
 /* ---------------- Yerçekimi filtresi ---------------- */
 #define PD_GRAVITY_SHIFT 6         /* g_est += (a - g_est) >> 6, ~0.3 s */
@@ -124,7 +126,7 @@
 #if (PD_WINDOW_MS % PD_TICK_MS) || (PD_COOLDOWN_MS % PD_TICK_MS) || \
     (PD_ABILITY_LED_MS % PD_TICK_MS) || (PD_LONG_PRESS_MS % PD_TICK_MS) || \
     (PD_AIM_PERIOD_MS % PD_TICK_MS) || (PD_AIM_CALM_MS % PD_TICK_MS) || \
-    (PD_AIM_LOOKBACK_MS % PD_TICK_MS)
+    (PD_AIM_LOOKBACK_MS % PD_TICK_MS) || (PD_CALIB_SETTLE_MS % PD_TICK_MS)
 #error "app_config.h: tüm süreler 5 ms'nin katı olmalı"
 #endif
 
