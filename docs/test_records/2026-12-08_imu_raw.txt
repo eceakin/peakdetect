@@ -1,0 +1,262 @@
+Test kaydı: 5.5 imu_raw – MPU-6050 etiketli modül (WHO_AM_I 0x68): sürücü ve ham veri (görev docs/gorevler/2026-12-08_bringup-imu_raw.md)
+Tarih: 2026-12-08
+Kart: ESP32-WROOM-32 DevKit, COM9; MPU-6050 etiketli modül (WHO_AM_I 0x68) SDA = GPIO21, SCL = GPIO22, AD0 = GND
+Yazılım: bringup/imu_raw (FreeRTOS 1000 Hz, I²C 400 kHz, zaman aşımı 3 ms)
+Yapan: Ece Akın
+Yöntem: idf monitor çok hızlı aktığı için ölçüm kullanıcının pyserial betiğiyle yapıldı
+(C:\esp\d2_test.py, depoda değil): her adım 3 s, her alan için min / max / ortalama. Betik üç kez
+çalıştırıldı; ilk çalıştırma alanları eksen eksen ayırmıyordu (RAW.a / RAW.g tek alan), sonraki ikisi ayırıyor.
+
+WHO_AM_I: 0x68 (BEKLENEN 0x70 DEĞİL). BOOT satırı imu_id = 0x68. INIT ESP_OK: Bölüm 14'teki altı
+ayar yazılıp geri okunarak doğrulandı (ACCEL_CONFIG2 0x1D dahil). 0x68, MPU-6050/6000 ailesinin WHO_AM_I
+değeridir; MPU-6500 0x70 döndürür. Modül etiketiyle uyuşmuyor olabilir (klon ya da farklı çip). Ölçekler
+(±8 g = 4096 LSB/g, ±500 °/s = 65.5 LSB/(°/s)) iki ailede aynı; ölçümler tutarlı.
+Karar (kullanıcı, 2026-12-08): PD_WHO_AM_I_EXPECTED 0x70 -> 0x68 (app_config.h); çip kimliği ekip notu.
+Çip kimliği (kullanıcı, modül üzerindeki yazı): MPU-6050.
+Sensör MPU-6050 (öneride MPU-6500). Ölçek, burst okuma ve 200 Hz ayarları iki çipte aynı. ACCEL_CONFIG2
+(0x1D) 6050'de yok, yazmak etkisiz; ivme filtresi CONFIG DLPF_CFG=2'den geliyor. Rapor ve README'de
+sensör adı düzeltilecek.
+Çipte MPU-6050 yazıyor ve WHO_AM_I 0x68; ancak 6050'de olmayan ACCEL_CONFIG2 (0x1D) yazılıp geri okunabildi.
+Çip 6500 ailesine yakın bir klon ya da yanlış etiketli olabilir. Yazılım açısından fark yok (ölçek, burst,
+200 Hz aynı); raporda 'MPU-6050 olarak etiketli, 0x68 dönen modül' diye anılacak.
+
+SONUÇ
+- Düz: RAW.az ort 4089 (997 mg); 3. çalıştırmada 4062 (991 mg).
+- Ters: RAW.az ort −4242 (−1036 mg); 3. çalıştırmada −4229 (−1032 mg).
+  Bitti kriteri (az ≈ ±4096) sağlandı (±%5 içinde).
+- Elle çevirince jiroskop değerleri değişiyor (ör. masada yana yatırmada RAW.gx max 13942, min −12054).
+- Hareketsiz jiroskop sapması: gx ≈ −164 LSB (≈ −2.5 °/s), gy ≈ 56 LSB, gz ≈ 24 LSB; kalibrasyon sınırının
+  (PD_GYRO_BIAS_LIMIT_LSB = 1310) çok altında.
+- Doyma: tüm adımlarda SI.sat = 0.
+
+D2 (yön işaretleri, PD_AIM_YAW_SIGN = PD_AIM_PITCH_SIGN = 1)
+- Pitch: sensör elin sırtında (X parmaklara, Z yukarı), parmak uçları yukarı → D2.pitch max +1342
+  (0.1 dps), D2.ax ort +555 mg. İşaret DOĞRU.
+- Yaw: doğrudan ölçülemedi. İki denemede de devre masada dönmek yerine X ekseni etrafında yan yattı
+  (ay ≈ ±1 g). Bu yatışlardan eksen yönleri doğrulandı:
+  - X: sağ kenar aşağı → ay +, wx +; sol kenar aşağı → ay −, wx − (sağ el kuralı tutuyor).
+  - Y: parmak uçları yukarı → ax +, −w_y + (pitch adımı).
+  - Z: düz dururken az = +1 g (Z yukarı).
+  Eksen takımı sağ el kuralına uyduğu için sağa dönüş (yukarıdan bakınca saat yönü) w_z < 0 verir,
+  yaw = −w_z × PD_AIM_YAW_SIGN > 0 olur.
+  **Yaw işareti çıkarımla doğrulandı; doğrudan kontrol oyunu karta bağlarken (M3) yapılacak.**
+- Karar (kullanıcı): PD_AIM_YAW_SIGN ve PD_AIM_PITCH_SIGN 1 kalır, app_config.h değişmez.
+
+Not: "ters" adımında ax ≈ +128 mg (kart tam düz değil, ~7° eğik); kriteri etkilemiyor.
+
+--- Ham çıktı (kullanıcının yapıştırdığı, betik özeti) ---
+PS C:\Users\eceak> python C:\esp\d2_test.py
+
+[duz] Karti masaya DUZ koy, kipirdatma. Hazir olunca Enter...
+--- duz ---
+D2.ax          min=    -15 max=      0 ort=    -10
+D2.pitch       min=    -10 max=     -6 ort=     -8
+D2.yaw         min=     -4 max=     -2 ort=     -3
+RAW.a          min=    -65 max=     -4 ort=    -39
+RAW.g          min=   -167 max=   -149 ort=   -155
+SI.a           min=    -15 max=      0 ort=    -10
+SI.sat         min=      0 max=      0 ort=      0
+SI.w           min=    -25 max=    -22 ort=    -24
+
+[ters] Karti TERS cevir, kipirdatma. Hazir olunca Enter...
+--- ters ---
+D2.ax          min=      5 max=     55 ort=     25
+D2.pitch       min=    -53 max=     60 ort=    -12
+D2.yaw         min=    -41 max=     30 ort=     -4
+RAW.a          min=     21 max=    226 ort=    105
+RAW.g          min=   -757 max=    327 ort=   -129
+SI.a           min=      5 max=     55 ort=     25
+SI.sat         min=      0 max=      0 ort=      0
+SI.w           min=   -115 max=     49 ort=    -20
+
+[sag] Sensor elinin sirtinda (X parmaklara, Z yukari). Enter'dan sonra SAGA don (~90 derece) ve dur. Hazir olunca Enter...
+--- sag ---
+D2.ax          min=   -107 max=    155 ort=      5
+D2.pitch       min=    -50 max=    153 ort=     14
+D2.yaw         min=   -119 max=     53 ort=    -21
+RAW.a          min=   -441 max=    638 ort=     21
+RAW.g          min=   -464 max=   2946 ort=   1040
+SI.a           min=   -107 max=    155 ort=      5
+SI.sat         min=      0 max=      0 ort=      0
+SI.w           min=    -70 max=    449 ort=    158
+
+[yukari] Ayni tutus. Enter'dan sonra parmak uclarini YUKARI kaldir ve oyle tut. Hazir olunca Enter...
+--- yukari ---
+D2.ax          min=   -239 max=    715 ort=    555
+D2.pitch       min=   -195 max=   1342 ort=    121
+D2.yaw         min=   -119 max=    147 ort=     -7
+RAW.a          min=   -983 max=   2929 ort=   2275
+RAW.g          min=  -2689 max=   1107 ort=    -99
+SI.a           min=   -239 max=    715 ort=    555
+SI.sat         min=      0 max=      0 ort=      0
+SI.w           min=   -410 max=    169 ort=    -15
+PS C:\Users\eceak> python C:\esp\d2_test.py
+
+[duz] Karti masaya DUZ koy, kipirdatma. Hazir olunca Enter...
+--- duz ---
+D2.ax          min=    -12 max=     13 ort=     -7
+D2.pitch       min=    -10 max=     -7 ort=     -9
+D2.yaw         min=     -4 max=     -1 ort=     -4
+RAW.ax         min=    -53 max=     56 ort=    -28
+RAW.ay         min=     44 max=     84 ort=     61
+RAW.az         min=   4049 max=   4380 ort=   4089
+RAW.gx         min=   -249 max=   -153 ort=   -164
+RAW.gy         min=     50 max=     66 ort=     56
+RAW.gz         min=     11 max=     32 ort=     24
+SI.ax          min=    -12 max=     13 ort=     -7
+SI.ay          min=     10 max=     20 ort=     14
+SI.az          min=    988 max=   1069 ort=    997
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=    -38 max=    -23 ort=    -25
+SI.wy          min=      7 max=     10 ort=      8
+SI.wz          min=      1 max=      4 ort=      3
+
+[ters] Karti TERS cevir, kipirdatma. Hazir olunca Enter...
+--- ters ---
+D2.ax          min=    109 max=    142 ort=    128
+D2.pitch       min=    -44 max=     31 ort=     -9
+D2.yaw         min=    -32 max=     33 ort=     -2
+RAW.ax         min=    447 max=    582 ort=    529
+RAW.ay         min=   -274 max=    124 ort=    -43
+RAW.az         min=  -4426 max=  -4061 ort=  -4242
+RAW.gx         min=   -701 max=    430 ort=   -177
+RAW.gy         min=   -205 max=    290 ort=     60
+RAW.gz         min=   -219 max=    215 ort=      9
+SI.ax          min=    109 max=    142 ort=    128
+SI.ay          min=    -66 max=     30 ort=    -11
+SI.az          min=  -1080 max=   -991 ort=  -1036
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=   -107 max=     65 ort=    -27
+SI.wy          min=    -31 max=     44 ort=      9
+SI.wz          min=    -33 max=     32 ort=      1
+
+[sag] Devreyi MASADA duz birak, X oku ileri. Enter'dan sonra MASANIN USTUNDE kaydirarak SAGA cevir (~90 derece, saat yonu). Hazir olunca Enter...
+--- sag ---
+D2.ax          min=   -117 max=    186 ort=     23
+D2.pitch       min=   -482 max=    832 ort=    -29
+D2.yaw         min=   -122 max=    181 ort=     14
+RAW.ax         min=   -483 max=    762 ort=     98
+RAW.ay         min=    162 max=   3924 ort=   3431
+RAW.az         min=    683 max=   4276 ort=   1465
+RAW.gx         min=   -492 max=  13942 ort=   1521
+RAW.gy         min=  -5451 max=   3161 ort=    190
+RAW.gz         min=  -1189 max=    800 ort=    -93
+SI.ax          min=   -117 max=    186 ort=     23
+SI.ay          min=     39 max=    958 ort=    837
+SI.az          min=    166 max=   1043 ort=    357
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=    -75 max=   2128 ort=    232
+SI.wy          min=   -832 max=    482 ort=     28
+SI.wz          min=   -181 max=    122 ort=    -15
+
+[sol] Ayni sekilde, bu sefer masada SOLA cevir (kontrol). Hazir olunca Enter...
+--- sol ---
+D2.ax          min=    -88 max=     89 ort=     39
+D2.pitch       min=   -685 max=    107 ort=    -62
+D2.yaw         min=    -55 max=    346 ort=     42
+RAW.ax         min=   -362 max=    366 ort=    163
+RAW.ay         min=  -4240 max=    -73 ort=  -3538
+RAW.az         min=     38 max=   4144 ort=   1069
+RAW.gx         min= -12054 max=   1605 ort=  -1911
+RAW.gy         min=   -707 max=   4489 ort=    404
+RAW.gz         min=  -2269 max=    365 ort=   -276
+SI.ax          min=    -88 max=     89 ort=     39
+SI.ay          min=  -1035 max=    -17 ort=   -864
+SI.az          min=      9 max=   1011 ort=    260
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=  -1840 max=    245 ort=   -292
+SI.wy          min=   -107 max=    685 ort=     61
+SI.wz          min=   -346 max=     55 ort=    -43
+PS C:\Users\eceak> python C:\esp\d2_test.py
+
+[duz] Karti masaya DUZ koy, kipirdatma. Hazir olunca Enter...
+--- duz ---
+D2.ax          min=    -16 max=      8 ort=     -7
+D2.pitch       min=    -22 max=     30 ort=     -6
+D2.yaw         min=    -21 max=     12 ort=     -2
+RAW.ax         min=    -68 max=     33 ort=    -28
+RAW.ay         min=    -30 max=    118 ort=     20
+RAW.az         min=   3921 max=   4099 ort=   4062
+RAW.gx         min=   -400 max=    427 ort=   -121
+RAW.gy         min=   -203 max=    150 ort=     40
+RAW.gz         min=    -79 max=    142 ort=      9
+SI.ax          min=    -16 max=      8 ort=     -7
+SI.ay          min=     -7 max=     28 ort=      4
+SI.az          min=    957 max=   1000 ort=    991
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=    -61 max=     65 ort=    -19
+SI.wy          min=    -30 max=     22 ort=      5
+SI.wz          min=    -12 max=     21 ort=      1
+
+[ters] Karti TERS cevir, kipirdatma. Hazir olunca Enter...
+--- ters ---
+D2.ax          min=    106 max=    168 ort=    144
+D2.pitch       min=    -48 max=     25 ort=    -17
+D2.yaw         min=   -129 max=    346 ort=      9
+RAW.ax         min=    436 max=    691 ort=    596
+RAW.ay         min=   -398 max=     10 ort=   -133
+RAW.az         min=  -4353 max=  -4146 ort=  -4229
+RAW.gx         min=   -519 max=    142 ort=   -198
+RAW.gy         min=   -168 max=    318 ort=    107
+RAW.gz         min=  -2269 max=    849 ort=    -61
+SI.ax          min=    106 max=    168 ort=    145
+SI.ay          min=    -97 max=      2 ort=    -32
+SI.az          min=  -1062 max=  -1012 ort=  -1032
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=    -79 max=     21 ort=    -30
+SI.wy          min=    -25 max=     48 ort=     16
+SI.wz          min=   -346 max=    129 ort=    -10
+
+[sag] Devreyi MASADA duz birak, X oku ileri. Enter'dan sonra MASANIN USTUNDE kaydirarak SAGA cevir (~90 derece, saat yonu). Hazir olunca Enter...
+--- sag ---
+D2.ax          min=   -144 max=    100 ort=     28
+D2.pitch       min=   -492 max=    528 ort=     19
+D2.yaw         min=   -756 max=     94 ort=    -34
+RAW.ax         min=   -591 max=    413 ort=    116
+RAW.ay         min=    220 max=   4103 ort=   3317
+RAW.az         min=   -467 max=   4333 ort=   1405
+RAW.gx         min=   -395 max=   7902 ort=   1691
+RAW.gy         min=  -3463 max=   3227 ort=   -125
+RAW.gz         min=   -621 max=   4955 ort=    221
+SI.ax          min=   -144 max=    100 ort=     28
+SI.ay          min=     53 max=   1001 ort=    809
+SI.az          min=   -114 max=   1057 ort=    342
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=    -60 max=   1206 ort=    258
+SI.wy          min=   -528 max=    492 ort=    -20
+SI.wz          min=    -94 max=    756 ort=     33
+
+[sol] Ayni sekilde, bu sefer masada SOLA cevir (kontrol). Hazir olunca Enter...
+--- sol ---
+D2.ax          min=    -92 max=     68 ort=     14
+D2.pitch       min=   -210 max=    395 ort=      0
+D2.yaw         min=   -115 max=    159 ort=     13
+RAW.ax         min=   -378 max=    279 ort=     60
+RAW.ay         min=  -4355 max=   -472 ort=  -3623
+RAW.az         min=     85 max=   4066 ort=   1186
+RAW.gx         min=  -8377 max=   1706 ort=  -1891
+RAW.gy         min=  -2592 max=   1382 ort=      3
+RAW.gz         min=  -1046 max=    756 ort=    -93
+SI.ax          min=    -92 max=     68 ort=     14
+SI.ay          min=  -1063 max=    -68 ort=   -858
+SI.az          min=     20 max=    992 ort=    311
+SI.sat         min=      0 max=      0 ort=      0
+SI.wx          min=  -1278 max=    260 ort=   -288
+SI.wy          min=   -395 max=    210 ort=     -1
+SI.wz          min=   -159 max=    115 ort=    -14
+
+--- Ham çıktı: açılış (idf monitor, EN sonrası, kullanıcının yapıştırdığı) ---
+BOOT,0.1.0,POWERON,0x68
+# IMU CFG ADDR=0x68 HZ=400000 TIMEOUT_MS=3 TICK_HZ=1000
+# IMU INIT ESP_OK
+# IMU WHO_AM_I=0x68 EXPECTED=0x70
+# RAW 1 a=-40,39,4059 g=-158,60,24
+# SI a=-9,9,990 w=-24,9,3 sat=0
+# D2 yaw=-3 pitch=-9 ax=-9
+# RAW 2 a=-24,18,4068 g=-156,50,23
+# SI a=-5,4,993 w=-23,7,3 sat=0
+# D2 yaw=-3 pitch=-7 ax=-5
+# RAW 3 a=-32,21,4066 g=-158,58,25
+# SI a=-7,5,992 w=-24,8,3 sat=0
+# D2 yaw=-3 pitch=-8 ax=-7
+(... 19 örnek; düz dururken az ≈ 4054–4093, g ≈ -158,55,24 ...)

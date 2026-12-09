@@ -124,6 +124,7 @@ Sürücüler için ek kurallar (öneri belgesi Bölüm 12–13):
   `drivers/<surucu>`, `bringup/<adim>`, `game/<is>`, `docs/<konu>`.
 - Commit mesajı: `<katman>: <ne yapıldı>`, örneğin `core: aim_tracker + 9 test`.
 - `git push`, merge ve karta yükleme öncesinde kullanıcıya sor.
+- Stage ederken dosyaları adıyla ekle; `git add -A` / `git add .` kullanma (pd-gorev'in stage adımı dahil).
 - Kartlı testlerin kanıtı `docs/test_records/YYYY-MM-DD_<konu>.txt` dosyasına yazılır.
 
 ## "Bitti" demeden önce

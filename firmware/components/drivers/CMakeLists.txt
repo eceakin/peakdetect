@@ -1,11 +1,13 @@
 # drivers: donanıma dokunan tek katman
-# PRIV_REQUIRES core: yalnızca .c dosyalarındaki app_config.h sabitleri için; genel başlıklar core
-# başlığı içermez, bu yüzden core'un include yolu drivers kullanıcılarına yayılmaz
-# (görev 2026-12-08_bringup-uart_boot, D2 ve C2).
+# REQUIRES core: genel başlık mpu6500.h, imu_raw_t için pd_types.h'i içerir (adsız struct typedef'i
+# ileri bildirilemez), bu yüzden core'un include yolu drivers kullanıcılarına yayılır. Bağımlılık
+# yönü değişmez (drivers -> core); 5.3'teki PRIV_REQUIRES kararı (görev
+# 2026-12-08_bringup-uart_boot, D2 ve C2) 5.5'te böyle genişledi (görev 2026-12-08_bringup-imu_raw).
 # esp_driver_uart: uart_link; esp_system: sysinfo (esp_reset_reason); soc: led (register
 # adresleri ve GPIO_PIN_MUX_REG; led register seviyesindedir, esp_driver_gpio istenmez);
 # esp_driver_i2c: i2c_bus (driver/i2c_master.h). Genel başlık i2c_bus.h ESP-IDF I2C başlığını
-# içermez (ileri bildirim), bu yüzden PRIV_REQUIRES yeterli.
-idf_component_register(SRCS "drivers.c" "uart_link.c" "sysinfo.c" "led.c" "i2c_bus.c"
+# içermez (ileri bildirim), bu yüzden PRIV_REQUIRES yeterli. mpu6500 yalnızca i2c_bus'ı kullanır.
+idf_component_register(SRCS "drivers.c" "uart_link.c" "sysinfo.c" "led.c" "i2c_bus.c" "mpu6500.c"
                        INCLUDE_DIRS "include"
-                       PRIV_REQUIRES core esp_driver_uart esp_driver_i2c esp_system soc)
+                       REQUIRES core
+                       PRIV_REQUIRES esp_driver_uart esp_driver_i2c esp_system soc)
