@@ -197,4 +197,18 @@
 #error "app_config.h: log çerçevesi 16 byte olmalı (docs/protocol.md)"
 #endif
 
+/* ---------------- Uygulama görevi ve STAT (4.1b) ---------------- */
+#define PD_STAT_PERIOD_MS 1000                                   /* ms, STAT satırı gönderim aralığı (1 Hz) */
+#define PD_STAT_PERIOD_TICKS PD_MS_TO_TICKS(PD_STAT_PERIOD_MS)   /* tick, 200 */
+#define PD_I2C_RECOVER_MIN_MS 1000                               /* ms, FAULT'ta iki veri yolu kurtarması arası en az */
+#define PD_I2C_RECOVER_MIN_TICKS PD_MS_TO_TICKS(PD_I2C_RECOVER_MIN_MS) /* tick, 200 */
+#define PD_SAMPLING_TASK_STACK 4096                              /* byte, sampling_task yığın boyutu */
+#define PD_SAMPLING_TASK_CORE 1                                  /* çekirdek, APP CPU (öneri Bölüm 8/10) */
+#define PD_SAMPLING_TASK_PRIO_OFFSET 5                           /* configMAX_PRIORITIES - 5 = 20 (esp_timer=22 ve IPC altında en yüksek uygulama önceliği) */
+#define PD_BOOT_IMU_ID_NONE (-1)                                 /* line_boot: < 0 ise "NONE" yazar */
+
+#if (PD_STAT_PERIOD_MS % PD_TICK_MS) || (PD_I2C_RECOVER_MIN_MS % PD_TICK_MS)
+#error "app_config.h: PD_STAT_PERIOD_MS ve PD_I2C_RECOVER_MIN_MS 5 ms'nin katı olmalı"
+#endif
+
 #endif /* APP_CONFIG_H */

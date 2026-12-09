@@ -1,7 +1,366 @@
-
+/*
+ * app.c - PeakDetect ana uygulama ve 200 Hz sampling_task (iş 4.1b)
+ *
+ * Tüm core modüllerini, sürücüleri ve servisleri birleştirir:
+ *   - Açılış sırası: uart_link -> svc_feedback_init + PAT_BOOT -> i2c_bus + mpu6500_init +
+ *     WHO_AM_I -> BOOT satırı (gerçek imu_id ile) -> core reset'leri -> sampling_task (çekirdek 1)
+ *     -> sampling_task içinde (çekirdek 1 kesme bağlılığı için) svc_button_init ->
+ *     timebase_init/start -> wdt_init.
+ *   - Açılış kalibrasyonu (ekip kararı): WHO_AM_I doğruysa kart her açılışta kendiliğinden 1 s
+ *     kalibre olur; FAIL olursa bias 0 ile RUN'a geçilir.
+ *   - LOG modu, NVS kalıcılığı ve tam fault_monitor 2.6'da eklenecektir.
+ *
+ * Örnekleme yolunda vTaskDelay, meşgul döngü ve printf yoktur.
+ * Bütün UART çıkışı event_reporter + svc_report üzerinden gider.
+ */
 #include "app.h"
 
-void app_placeholder(void)
-{
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
 
+#include "esp_err.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "sdkconfig.h"
+
+#include "aim_tracker.h"
+#include "app_config.h"
+#include "app_mode.h"
+#include "calibration.h"
+#include "event_reporter.h"
+#include "gesture_detector.h"
+#include "gravity_filter.h"
+#include "i2c_bus.h"
+#include "imu_convert.h"
+#include "led.h"
+#include "mpu6500.h"
+#include "pd_types.h"
+#include "sensitivity.h"
+#include "svc_button.h"
+#include "svc_feedback.h"
+#include "svc_report.h"
+#include "sysinfo.h"
+#include "timebase.h"
+#include "uart_link.h"
+#include "wdt.h"
+
+/* ---------------- Açılıştan sampling_task'a aktarılan durum ---------------- */
+
+static bool s_imu_ok;  /* mpu6500_init başarılı ve WHO_AM_I == PD_WHO_AM_I_EXPECTED */
+static calib_t s_calib; /* geçerli gyro bias (LSB) ve ivme ölçeği (Q10) */
+
+/* ---------------- Yardımcı eşlemeler ---------------- */
+
+static pattern_id_t gesture_to_pattern(gesture_t g)
+{
+    switch (g) {
+    case GESTURE_WEB:  return PAT_WEB;
+    case GESTURE_ICE:  return PAT_ICE;
+    case GESTURE_FIRE: return PAT_FIRE;
+    default:           return PAT_NONE;
+    }
+}
+
+static pattern_id_t sens_to_pattern(sensitivity_t s)
+{
+    switch (s) {
+    case SENS_LOW:  return PAT_SENS_LOW;
+    case SENS_MED:  return PAT_SENS_MED;
+    case SENS_HIGH: return PAT_SENS_HIGH;
+    default:        return PAT_SENS_MED;
+    }
+}
+
+/* ---------------- 200 Hz örnekleme görevi (çekirdek 1) ---------------- */
+
+static void sampling_task(void *arg)
+{
+    (void)arg;
+
+    /* Kesme kaynakları (GPIO4 buton, TG0 T0 200 Hz) çekirdek 1'e bağlanır (timebase.h, svc_button.h) */
+    ESP_ERROR_CHECK(svc_button_init());
+    ESP_ERROR_CHECK(timebase_init(xTaskGetCurrentTaskHandle()));
+    ESP_ERROR_CHECK(timebase_start());
+
+    pd_tick_t now = 0; /* tick (1 tick = PD_TICK_MS = 5 ms) */
+    sensitivity_t sens = SENS_MED;
+    thresholds_t th;
+    sensitivity_apply(sens, &th);
+    uint32_t overruns = 0;          /* açılıştan beri kaçırılan tik, adet */
+    uint32_t i2c_errors = 0;        /* açılıştan beri I2C okuma hatası, adet */
+    uint32_t loop_max_us = 0;       /* son 1 s penceresindeki en uzun döngü süresi, µs */
+    uint8_t i2c_err_streak = 0;     /* art arda başarısız okuma sayısı, adet */
+    pd_tick_t stat_window_start = 0; /* tick */
+    pd_tick_t last_recover_tick = 0; /* tick */
+
+    /* Açılış mod geçişleri: BOOT -> SELFTEST -> CALIBRATE (veya FAULT) */
+    sys_mode_t mode = MODE_BOOT;
+    app_mode_input_t boot_in = {0};
+    boot_in.boot_done = true;
+    mode = app_mode_next(mode, &boot_in); /* MODE_SELFTEST */
+
+    boot_in = (app_mode_input_t){0};
+    boot_in.who_am_i_checked = true;
+    boot_in.who_am_i_ok = s_imu_ok;
+    mode = app_mode_next(mode, &boot_in); /* MODE_CALIBRATE veya MODE_FAULT */
+
+    if (mode == MODE_CALIBRATE) {
+        reporter_set_mode(MODE_CALIBRATE, now);
+        /* Ekip kararı: her açılışta otomatik 1 s kalibrasyon. PAT_BOOT açılışta başladı,
+         * kesilmeden biter; kalibrasyon sonucu PAT_CAL_OK / PAT_CAL_FAIL ile bildirilir. */
+        calibration_start(&s_calib, now);
+    } else if (mode == MODE_FAULT) {
+        report_out_t rep;
+        reporter_set_mode(MODE_FAULT, now);
+        reporter_err(FAULT_WHO_AM_I, &rep);
+        (void)svc_report_send(&rep);
+        svc_feedback_play(PAT_FAULT, now);
+        svc_feedback_tick(now);
+        led_set(LED_ERR, true);
+    }
+
+    /* TG0 MWDT (500 ms) döngü başlamadan hemen önce açılır */
+    ESP_ERROR_CHECK(wdt_init());
+
+    const TickType_t wait_ticks = pdMS_TO_TICKS(PD_LOOP_TIMEOUT_MS);
+
+    for (;;) {
+        /* 1. 5 ms tik bildirimi (zaman aşımı PD_LOOP_TIMEOUT_MS) */
+        const uint32_t notified = ulTaskNotifyTake(pdTRUE, wait_ticks);
+        const int64_t t_start_us = esp_timer_get_time();
+
+        if (notified == 0u) {
+            overruns++;
+            continue;
+        }
+        if (notified > 1u) {
+            overruns += (notified - 1u);
+        }
+        now += (pd_tick_t)notified;
+
+        /* 2. Sensör ham okuması (14 byte burst) */
+        imu_raw_t raw = {0};
+        bool read_ok = false;
+        if (s_imu_ok) {
+            if (mpu6500_read_raw(&raw) == ESP_OK) {
+                read_ok = true;
+                i2c_err_streak = 0;
+            } else {
+                i2c_errors++;
+                if (i2c_err_streak < UINT8_MAX) {
+                    i2c_err_streak++;
+                }
+                if (mode == MODE_FAULT &&
+                    (pd_tick_t)(now - last_recover_tick) >= (pd_tick_t)PD_I2C_RECOVER_MIN_TICKS) {
+                    (void)i2c_bus_recover();
+                    last_recover_tick = now;
+                }
+            }
+        }
+
+        /* 3. Birim dönüşümü (geçerli calib_t ile) */
+        imu_sample_t sample = {0};
+        if (read_ok) {
+            imu_convert(&raw, &s_calib, &sample);
+        }
+
+        /* 4. Moda göre işleme */
+        aim_t aim = {0};
+        bool has_aim = false;
+        gesture_result_t evt = {0};
+        bool has_evt = false;
+        bool cal_done = false;
+        bool cal_ok = false;
+
+        if (mode == MODE_RUN && read_ok) {
+            /* aim_tracker.h sözleşmesi: gravity_update ve aim_update, detector_update'ten önce
+             * aynı pencere-açık (freeze) bilgisini alır. */
+            const bool freeze = detector_wants_freeze();
+            motion_t motion;
+            gravity_update(&sample, freeze, &motion);
+            aim_update(&sample, freeze, &aim);
+            has_aim = true;
+            if (detector_update(&motion, sample.saturated, now, &evt) &&
+                evt.gesture != GESTURE_NONE) {
+                has_evt = true;
+                svc_feedback_play(gesture_to_pattern(evt.gesture), now);
+            }
+        } else if (mode == MODE_CALIBRATE && read_ok) {
+            const cal_status_t st = calibration_feed(&raw, now);
+            if (st == CAL_DONE_OK || st == CAL_DONE_FAIL) {
+                cal_result_t cr;
+                calibration_get(&cr);
+                cal_done = true;
+                cal_ok = (st == CAL_DONE_OK);
+                if (cal_ok) {
+                    s_calib = cr.calib;
+                    svc_feedback_play(PAT_CAL_OK, now);
+                } else {
+                    /* Ekip kararı: FAIL olursa bias 0 ile RUN'a geçilir */
+                    calib_set_default(&s_calib);
+                    svc_feedback_play(PAT_CAL_FAIL, now);
+                }
+                /* event_reporter sözleşmesi: önce CAL satırı, adım 6'da aim_reset +
+                 * reporter_set_mode(MODE_RUN, now), adım 7'de o tick'in reporter_tick'i */
+                report_out_t cal_rep;
+                reporter_cal(cal_ok, cr.bias, &cal_rep);
+                (void)svc_report_send(&cal_rep);
+            }
+        }
+
+        /* 5. Buton yoklama (200 Hz seviye örnekleme + debounce) */
+        const button_event_t btn = svc_button_poll(now);
+        if (mode == MODE_RUN) {
+            if (btn == BTN_SHORT) {
+                sens = sensitivity_next(sens);
+                sensitivity_apply(sens, &th);
+                detector_set_thresholds(&th);
+                report_out_t cfg_rep;
+                reporter_cfg(sens, &cfg_rep);
+                (void)svc_report_send(&cfg_rep);
+                svc_feedback_play(sens_to_pattern(sens), now);
+            }
+            /* BTN_LONG -> CALIBRATE geçişi adım 6'da app_mode_next kararına göre başlatılır.
+             * BTN_HELD_AT_BOOT: LOG modu 2.6'da; şimdilik mod değiştirmez, RUN sürer. */
+        }
+
+        /* 6. Mod durum makinesi geçişi */
+        const app_mode_input_t mode_in = {
+            .boot_done        = true,
+            .who_am_i_checked = true,
+            .who_am_i_ok      = s_imu_ok,
+            .cal_done         = cal_done,
+            .cal_ok           = cal_ok,
+            .btn              = btn,
+            .i2c_err_streak   = i2c_err_streak,
+            .sensor_ok        = read_ok,
+        };
+        const sys_mode_t next_mode = app_mode_next(mode, &mode_in);
+        if (next_mode != mode) {
+            const sys_mode_t prev_mode = mode;
+            mode = next_mode;
+            if (mode == MODE_RUN) {
+                if (prev_mode == MODE_FAULT) {
+                    /* PAT_FAULT 500 ms içinde hâlâ oynuyorsa kes; yoksa sonraki adımda LED_ERR geri yanar */
+                    svc_feedback_play(PAT_NONE, now);
+                    led_set(LED_ERR, false);
+                }
+                aim_reset();
+                gravity_reset();
+                detector_init(&th);
+                reporter_set_mode(MODE_RUN, now);
+                if (read_ok) {
+                    /* Yeni calib_t ile sıfır noktası hemen alınır; adım 7 ilk AIM'i gönderir */
+                    imu_convert(&raw, &s_calib, &sample);
+                    aim_update(&sample, false, &aim);
+                    has_aim = true;
+                }
+            } else if (mode == MODE_CALIBRATE) {
+                reporter_set_mode(MODE_CALIBRATE, now);
+                calibration_start(&s_calib, now);
+                svc_feedback_play(PAT_CAL_START, now);
+            } else if (mode == MODE_FAULT) {
+                report_out_t err_rep;
+                reporter_set_mode(MODE_FAULT, now);
+                reporter_err(FAULT_I2C, &err_rep);
+                (void)svc_report_send(&err_rep);
+                svc_feedback_play(PAT_FAULT, now);
+                led_set(LED_ERR, true);
+                (void)i2c_bus_recover();
+                last_recover_tick = now;
+            } else {
+                reporter_set_mode(mode, now);
+            }
+        }
+
+        /* 7. Periyodik UART raporu (RUN'da 50 Hz AIM + kabul edilen EVT) */
+        report_out_t tick_rep;
+        reporter_tick(now, has_aim ? &aim : NULL, has_evt ? &evt : NULL, &tick_rep);
+        (void)svc_report_send(&tick_rep);
+
+        /* 8. LED ve buzzer desen adımı */
+        svc_feedback_tick(now);
+        if (mode == MODE_FAULT) {
+            /* PAT_FAULT 500 ms sonra bitse de FAULT sürdükçe sarı LED yanık kalır */
+            led_set(LED_ERR, true);
+        }
+
+        /* 9. Watchdog besleme, döngü süresi ölçümü ve 1 Hz STAT raporu */
+        wdt_feed();
+
+        const int64_t elapsed_us = esp_timer_get_time() - t_start_us;
+        if (elapsed_us > 0 && (uint32_t)elapsed_us > loop_max_us) {
+            loop_max_us = (uint32_t)elapsed_us;
+        }
+        if ((pd_tick_t)(now - stat_window_start) >= (pd_tick_t)PD_STAT_PERIOD_TICKS) {
+            stat_window_start = now;
+            report_out_t stat_rep;
+            reporter_stat(loop_max_us, overruns, i2c_errors, &stat_rep);
+            (void)svc_report_send(&stat_rep);
+            loop_max_us = 0;
+        }
+    }
+}
+
+/* ---------------- Açılış sırası (app_main'den çağrılır) ---------------- */
+
+void app_start(void)
+{
+    /* 1. UART bağlantısı (porta tek çıkış yolu) */
+    ESP_ERROR_CHECK(uart_link_init());
+
+    /* 2. Geri bildirim servisi + açılış deseni (lamba testi + bip hemen başlar) */
+    ESP_ERROR_CHECK(svc_feedback_init());
+    svc_feedback_play(PAT_BOOT, 0);
+    svc_feedback_tick(0);
+
+    /* 3. I2C veri yolu + MPU-6500 kurulumu + WHO_AM_I okuma
+     * (BOOT satırında gerçek imu_id göndermek için reporter_boot'tan önce okunur) */
+    const esp_err_t bus_err = i2c_bus_init();
+    const esp_err_t mpu_err = (bus_err == ESP_OK) ? mpu6500_init() : bus_err;
+    uint8_t who_am_i = 0;
+    int imu_id = PD_BOOT_IMU_ID_NONE;
+    s_imu_ok = false;
+
+    if (bus_err == ESP_OK && mpu6500_read_who_am_i(&who_am_i) == ESP_OK) {
+        imu_id = (int)who_am_i;
+        s_imu_ok = (mpu_err == ESP_OK) && (who_am_i == (uint8_t)PD_WHO_AM_I_EXPECTED);
+    }
+
+    /* 4. Raporlayıcı + BOOT satırı */
+#ifdef CONFIG_PD_STAT_ENABLE
+    const bool stat_enabled = true;
+#else
+    const bool stat_enabled = false;
+#endif
+    reporter_reset(stat_enabled);
+    svc_report_reset();
+
+    report_out_t boot_rep;
+    reporter_boot(sysinfo_fw_version(), sysinfo_reset_name(), imu_id, &boot_rep);
+    (void)svc_report_send(&boot_rep);
+
+    /* 5. Core modül sıfırlamaları */
+    calib_set_default(&s_calib);
+    gravity_reset();
+    thresholds_t th;
+    sensitivity_apply(SENS_MED, &th);
+    detector_init(&th);
+    aim_reset();
+    calibration_reset();
+
+    /* 6. sampling_task: çekirdek 1, en yüksek uygulama önceliği */
+    const BaseType_t ok = xTaskCreatePinnedToCore(
+        sampling_task,
+        "sampling",
+        PD_SAMPLING_TASK_STACK,
+        NULL,
+        configMAX_PRIORITIES - PD_SAMPLING_TASK_PRIO_OFFSET,
+        NULL,
+        PD_SAMPLING_TASK_CORE);
+    if (ok != pdPASS) {
+        abort();
+    }
 }

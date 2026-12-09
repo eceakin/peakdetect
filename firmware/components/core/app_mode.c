@@ -1,0 +1,64 @@
+/*
+ * app_mode.c - sistem mod durum makinesi geçiş kararı (bkz. app_mode.h)
+ */
+#include "app_mode.h"
+
+#include <stddef.h>
+
+#include "app_config.h"
+
+sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
+{
+    if (in == NULL) {
+        return cur;
+    }
+
+    switch (cur) {
+    case MODE_BOOT:
+        if (in->boot_done) {
+            return MODE_SELFTEST;
+        }
+        return MODE_BOOT;
+
+    case MODE_SELFTEST:
+        if (in->who_am_i_checked) {
+            return in->who_am_i_ok ? MODE_CALIBRATE : MODE_FAULT;
+        }
+        return MODE_SELFTEST;
+
+    case MODE_CALIBRATE:
+        if (in->i2c_err_streak >= (uint8_t)PD_I2C_RETRIES) {
+            return MODE_FAULT;
+        }
+        if (in->cal_done) {
+            /* Ekip kararı: OK de FAIL de RUN'a geçer (FAIL'de bias 0 ile). */
+            (void)in->cal_ok;
+            return MODE_RUN;
+        }
+        return MODE_CALIBRATE;
+
+    case MODE_RUN:
+        if (in->i2c_err_streak >= (uint8_t)PD_I2C_RETRIES) {
+            return MODE_FAULT;
+        }
+        if (in->btn == BTN_LONG) {
+            return MODE_CALIBRATE;
+        }
+        /* BTN_SHORT mod değiştirmez (yalnızca hassasiyet).
+         * BTN_HELD_AT_BOOT -> LOG modu 2.6'da; şimdilik RUN sürer. */
+        return MODE_RUN;
+
+    case MODE_FAULT:
+        if (in->sensor_ok) {
+            return MODE_RUN;
+        }
+        return MODE_FAULT;
+
+    case MODE_LOG:
+        /* LOG modu 2.6'da; bu modda beklenmeyen girdi modu değiştirmez. */
+        return MODE_LOG;
+
+    default:
+        return cur;
+    }
+}

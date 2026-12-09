@@ -57,6 +57,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - Ekran oyunu iskeleti (game/): protocol.js, aim_map.js, fare/klavye girişi.
 - Oyun mantığı (game_logic.js) eklendi: M1 – oyun fare ve klavyeyle oynanıyor.
 - Oyunda Web Serial bağlantısı ve kayıt oynatma eklendi; kartla oynama M3'te.
+- 4.1b: ana firmware uçtan uca (app_mode + sampling_task); açılışta otomatik kalibrasyon; LOG/NVS/tam fault_monitor 2.6'da.
 - Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.

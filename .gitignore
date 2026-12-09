@@ -2,7 +2,8 @@ build/
 build_host/
 build_werror/
 sdkconfig.old
-# Bring-up projelerinin üretilen ayarı (ayarlar commit'lenen sdkconfig.defaults'ta)
+# Ana firmware ve bring-up projelerinin üretilen ayarı (ayarlar commit'lenen sdkconfig.defaults'ta)
+firmware/sdkconfig
 bringup/*/sdkconfig
 bringup/*/sdkconfig.old
 __pycache__/

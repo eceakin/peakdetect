@@ -1,11 +1,18 @@
 menu "PeakDetect"
 
+    config PD_STAT_ENABLE
+        bool "Periodic STAT line (1 Hz, debug)"
+        default y
+        help
+            Aciksa saniyede bir STAT,<loop_max_us>,<overruns>,<i2c_errors>
+            satirini UART'tan gonderir. Demo derlemesinde kapatilabilir.
+
     config PD_LOG_MODE_ENABLE
         bool "Raw-data log mode (development)"
         default y
         help
             Butona basili acilista ham IMU cercevelerini UART'tan gonderen
-            log modunu derlemeye dahil eder.
+            log modunu derlemeye dahil eder (2.6'da etkinlestirilecek).
 
     config PD_WIFI_ENABLE
         bool "Wi-Fi game link (optional, Adim 10)"

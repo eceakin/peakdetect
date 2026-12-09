@@ -1,0 +1,15 @@
+# Ana firmware ayarları. Üretilen firmware/sdkconfig commit'lenmez; ayarlar yalnızca burada durur.
+# ESP32-WROOM-32: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# Port yalnızca docs/protocol.md satırlarını taşır: bootloader ve uygulama log'u kapalı.
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+
+# FreeRTOS 1000 Hz tick: i2c_bus zaman aşımı 3 ms (PD_I2C_TIMEOUT_MS 2 ms + 1 tick).
+CONFIG_FREERTOS_HZ=1000
+
+# ESP-IDF Task Watchdog (TWDT) TG0 MWDT'yi kullanır; register seviyesindeki wdt sürücümüzle
+# çakışmaması için kapatılır. Interrupt Watchdog (TG1 MWDT) bağımsızdır ve açık tutulur.
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESP_INT_WDT=y
