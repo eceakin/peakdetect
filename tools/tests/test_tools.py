@@ -94,6 +94,45 @@ class TestFrame(unittest.TestCase):
         self.assertTrue(f.button)
         self.assertTrue(f.frozen)
         self.assertFalse(f.saturated)
+        self.assertFalse(f.sensor_err)
+
+    # --- Protokol Sürüm 3: flags bit 5 = sensör okuma hatası ---------------
+
+    def test_sensor_err_constants_match_c(self):
+        # frame_codec.h: PD_FLAG_SENSOR_ERR 0x20u, PD_FLAG_RESERVED_MASK 0xC0u
+        h = (ROOT / "firmware/components/core/include/frame_codec.h").read_text(encoding="utf-8")
+        consts = {m.group(1): int(m.group(2), 16)
+                  for m in re.finditer(r"#define\s+PD_FLAG_(\w+)\s+0x([0-9A-Fa-f]+)u", h)}
+        self.assertEqual(consts["SENSOR_ERR"], pdproto.FLAG_SENSOR_ERR)
+        self.assertEqual(consts["RESERVED_MASK"], pdproto.FLAG_RESERVED_MASK)
+        self.assertEqual(consts["FROZEN"], pdproto.FLAG_FROZEN)
+        self.assertEqual(pdproto.FLAG_SENSOR_ERR, 0x20)
+        self.assertEqual(pdproto.FLAG_RESERVED_MASK, 0xC0)
+
+    def test_sensor_err_property(self):
+        self.assertTrue(Frame(0, pdproto.FLAG_SENSOR_ERR, 0, 0, 0, 0, 0, 0).sensor_err)
+        f = Frame(0, 0x1F, 0, 0, 0, 0, 0, 0)  # bit 5 dışındaki bütün tanımlı bitler
+        self.assertFalse(f.sensor_err)
+
+    def test_pack_keeps_bit5_clears_7_6(self):
+        # test_frame_codec.c / test_reserved_flag_bits_cleared ile aynı: 0xFF -> 0x3F
+        self.assertEqual(pdproto.pack(Frame(0, 0xFF, 0, 0, 0, 0, 0, 0))[2], 0x3F)
+        self.assertEqual(pdproto.pack(Frame(0, 0x20, 0, 0, 0, 0, 0, 0))[2], 0x20)
+        self.assertEqual(pdproto.pack(Frame(0, 0x60, 0, 0, 0, 0, 0, 0))[2], 0x20)  # bit 6
+        self.assertEqual(pdproto.pack(Frame(0, 0xA0, 0, 0, 0, 0, 0, 0))[2], 0x20)  # bit 7
+        self.assertEqual(pdproto.pack(Frame(0, 0xC0, 0, 0, 0, 0, 0, 0))[2], 0x00)
+        # test_sensor_err_with_other_flags_and_reserved: ICE | SATURATED | SENSOR_ERR = 0x2A
+        b = pdproto.pack(Frame(0, 2 | pdproto.FLAG_SATURATED | pdproto.FLAG_SENSOR_ERR,
+                               0, 0, 0, 0, 0, 0))
+        self.assertEqual(b[2], 0x2A)
+        self.assertIsNotNone(pdproto.unpack(b))
+
+    def test_sensor_err_roundtrip(self):
+        f = Frame(255, 0x3F, 1, -2, 4096, 3, -4, 5)
+        g = pdproto.unpack(pdproto.pack(f))
+        self.assertEqual(g, f)
+        self.assertTrue(g.sensor_err)
+        self.assertEqual(g.decision, "FIRE")
 
 
 # ===========================================================================
@@ -329,8 +368,38 @@ class TestDecode(unittest.TestCase):
         r, _ = self.run_decode(b"BOOT,0.1.0,SW,0x70\n" + stream(frames(10)))
         text = decode.report("x.bin", r)
         self.assertIn("cerceve          : 10", text)
+        self.assertIn("sensor hatasi    : 0", text)
         self.assertIn("BOOT,0.1.0,SW,0x70", text)
         self.assertIn("TAMAM", text)
+
+
+    def test_sensor_errors_counted_not_lost(self):
+        # Sürüm 3: bit 5'li çerçeve atlanmaz; sayılır, kayıp ve checksum hatası sayılmaz
+        fs = frames(10)
+        for i in (2, 3, 7):
+            f = fs[i]
+            fs[i] = Frame(f.seq, f.flags | pdproto.FLAG_SENSOR_ERR,
+                          f.ax, f.ay, f.az, f.gx, f.gy, f.gz)
+        r, rows = self.run_decode(stream(fs))
+        self.assertEqual(r.stats.sensor_errors, 3)
+        self.assertEqual(r.stats.frames, 10)
+        self.assertEqual(r.stats.lost, 0)
+        self.assertEqual(r.stats.checksum_errors, 0)
+        self.assertEqual(r.rows, 10)
+        self.assertEqual(rows[3].split(",")[1], str(pdproto.FLAG_SENSOR_ERR))
+        text = decode.report("x.bin", r)
+        self.assertIn("sensor hatasi    : 3", text)
+        self.assertIn("TAMAM", text)  # bilgi amaçlı; sonucu etkilemez
+
+    def test_sensor_errors_byte_by_byte(self):
+        fs = [Frame(i, pdproto.FLAG_SENSOR_ERR if i % 2 else 0, 0, 0, 0, 0, 0, 0)
+              for i in range(6)]
+        p = pdproto.FrameParser()
+        for byte in stream(fs):
+            p.feed(bytes([byte]))
+        p.finish()
+        self.assertEqual(p.stats.sensor_errors, 3)
+        self.assertEqual(p.stats.frames, 6)
 
 
 # ===========================================================================

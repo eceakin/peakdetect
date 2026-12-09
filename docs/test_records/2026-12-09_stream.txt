@@ -1,0 +1,48 @@
+PeakDetect - Test kaydı: Adım 5.10 bring-up, stream
+===================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Dal        : bringup/stream
+Görev      : docs/gorevler/2026-12-09_bringup-stream.md
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi) + MPU-6500 (WHO_AM_I 0x68), port COM9
+ESP-IDF    : v5.5.6
+Protokol   : Sürüm 3 (LOG modu: tek BOOT satırı + 16 byte çerçeve; flags bit 5 = sensör okunamadı)
+
+Bitti kriteri (yol haritası 5.10)
+---------------------------------
+record.py ile 2 dakikalık kayıt; decode.py raporu ≈ 24 000 çerçeve, 0 checksum hatası, kayıp < %0.1.
+Kart düz dururken kaydın ilk saniyelerinde az ≈ 4096.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\stream -p COM9 flash
+python tools/record.py --port COM9 -o build/stream/stream_120s.bin --seconds 120
+  (kayıt başlayınca EN'e bir kez basıldı; .bin ve .csv build/ altında, depoya girmez)
+
+decode.py raporu (record.py çıktısı, olduğu gibi)
+-------------------------------------------------
+bitti: 384829 byte, 23938 cerceve -> build\stream\stream_120s.bin
+dosya            : build\stream\stream_120s.bin
+cerceve          : 23938
+sure             : 119.8 s
+checksum hatasi  : 0
+kayip cerceve    : 16 (%0.067)
+atlanan byte     : 1821
+buton isareti    : 0
+sensor hatasi    : 0
+metin satiri     : BOOT,0.1.0,POWERON,0x68
+SONUC            : TAMAM
+
+CSV incelemesi (yönetici, build\stream\stream_120s.csv üzerinden)
+-----------------------------------------------------------------
+- Kayıp 16 çerçevenin 15'i EN reseti: reset öncesi son çerçeve seq=240, reset sonrası ilk çerçeve seq=0;
+  decode bu sarmayı 241..255 = 15 kayıp sayıyor. Gerçek hat kaybı değil.
+- Gerçek kayıp: 1 çerçeve (seq 221, kaydın ~91. saniyesi; reset sonrası ~23 870 çerçevede %0.004).
+  Nedeni (TX tamponu ya da kaçan tik) bu kayıttan ayırt edilemiyor.
+- atlanan byte 1821: EN sonrası ROM açılış metni + BOOT satırı (beklenen).
+- az, ilk 3 s (600 çerçeve): ortalama 4093 LSB, min 3864, max 4331 (≈ 1 g, ±8 g ölçeğinde 4096).
+  Bütün kayıt ortalaması 4094.
+- sensor hatasi 0: I²C hatası/kurtarma bu kayıtta tetiklenmedi (SDA çıkarma denemesi yapılmadı).
+
+SONUÇ: GEÇTİ (23 938 çerçeve, 0 checksum hatası, kayıp %0.067 < %0.1, düz kartta az ≈ 4093)

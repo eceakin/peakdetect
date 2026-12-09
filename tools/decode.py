@@ -13,7 +13,8 @@ Kayıp çerçeveler: varsayılan olarak her kayıp çerçeve için değerleri bo
 yazılır (ör. "17,,,,,,,"). Böylece satır numarası = zaman (5 ms) kuralı bozulmaz;
 replay bu satırları "hatalı satır" sayar ama zamanı ilerletir. --no-fill ile kapatılır.
 
-Sonda bir rapor yazar: toplam çerçeve, checksum hatası, kayıp, süre, buton işaretleri.
+Sonda bir rapor yazar: toplam çerçeve, checksum hatası, kayıp, süre, buton işaretleri,
+sensör hatası işaretli çerçeve sayısı (flags bit 5, protokol Sürüm 3; sonucu etkilemez, bilgi amaçlı).
 Çıkış kodu: 0 = kayıp oranı < %0.1 ve checksum hatası yok, 1 = kayıt şüpheli, 2 = kullanım hatası.
 """
 
@@ -75,6 +76,7 @@ def report(name: str, r: DecodeResult) -> str:
         f"kayip cerceve    : {s.lost} (%{r.lost_pct:.3f})",
         f"atlanan byte     : {s.skipped_bytes}",
         f"buton isareti    : {s.buttons}",
+        f"sensor hatasi    : {s.sensor_errors}",
     ]
     for t in r.text_lines:
         lines.append(f"metin satiri     : {t}")

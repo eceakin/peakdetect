@@ -1,6 +1,6 @@
 # PeakDetect – UART Protokolü
 
-Sürüm: 2 · Firmware ile birebir aynı tutulur (Adım 11 kontrol listesi). Sürüm geçmişi belgenin sonunda.
+Sürüm: 3 · Firmware ile birebir aynı tutulur (Adım 11 kontrol listesi). Sürüm geçmişi belgenin sonunda.
 
 Bağlantı: UART0, DevKit'in USB köprüsü üzerinden, **115200 baud, 8N1**, akış kontrolü yok.
 
@@ -125,7 +125,10 @@ Değerler **ham**dır (bias ve ölçek uygulanmamış), böylece PC tarafında f
 | 2 | Buton işareti: bu örnekte kısa basış algılandı (kaydı etiketlemek için) |
 | 3 | Doymuş örnek |
 | 4 | Yerçekimi tahmini donuk |
-| 7:5 | Ayrılmış, 0 gönderilir |
+| 5 | Sensör okuma hatası (I²C): bu örnek okunamadı. Eksen değerleri bir önceki başarılı örnektir; açılıştan beri hiç başarılı örnek yoksa 0'dır. Çerçeve atlanmaz, `seq` yine +1 artar |
+| 7:6 | Ayrılmış, 0 gönderilir |
+
+Bit 5'li çerçeve kayıp sayılmaz (çerçeve hatta geldi); alıcı onu ayrıca sayar (`decode.py` raporunda "sensor hatasi"). Bu çerçevelerdeki eksen değerleri ölçüm değildir: analizde ayıklanmalı ya da tekrar eden örnek olarak ele alınmalıdır.
 
 ### Alıcı (pdproto.py) kuralları
 
@@ -150,3 +153,4 @@ Bu belgeyi değiştiren aynı commit'te `frame_codec` (C) ve `pdproto.py` (Pytho
 |---|---|
 | 1 | İlk sürüm: BOOT, EVT, CFG, CAL, ERR, STAT satırları ve 16 byte'lık log çerçevesi |
 | 2 | AIM satırı eklendi (`AIM,<yaw>,<pitch>`, 0.1°, RUN'da 50 Hz). İkili çerçeve değişmedi |
+| 3 | Çerçeve `flags` bit 5 = sensör okuma hatası (eksenler önceki başarılı örnek, hiç yoksa 0). Ayrılmış bitler 7:5 → 7:6. Metin satırları değişmedi |
