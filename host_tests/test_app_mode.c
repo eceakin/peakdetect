@@ -217,6 +217,91 @@ static void test_invalid_inputs_keep_mode(void)
     TEST_ASSERT_EQUAL_INT(MODE_RUN, app_mode_next(MODE_RUN, &in));
 }
 
+/* CALIBRATE -> LOG: log_enabled && log_requested (veya aynı tick'te BTN_HELD_AT_BOOT), OK ve FAIL */
+static void test_calibrate_to_log_when_requested_and_enabled(void)
+{
+    app_mode_input_t in = empty_input();
+    in.log_enabled = true;
+    in.log_requested = true;
+    /* Kalibrasyon bitmeden MODE_LOG'a geçmez */
+    TEST_ASSERT_EQUAL_INT(MODE_CALIBRATE, app_mode_next(MODE_CALIBRATE, &in));
+
+    in.cal_done = true;
+    in.cal_ok = true;
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_CALIBRATE, &in));
+
+    /* Kalibrasyon FAIL olsa da LOG istendiyse MODE_LOG'a geçer */
+    in.cal_ok = false;
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_CALIBRATE, &in));
+
+    /* Aynı tick'te BTN_HELD_AT_BOOT + cal_done -> MODE_LOG */
+    in = empty_input();
+    in.log_enabled = true;
+    in.btn = BTN_HELD_AT_BOOT;
+    in.cal_done = true;
+    in.cal_ok = true;
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_CALIBRATE, &in));
+}
+
+/* CONFIG_PD_LOG_MODE_ENABLE kapalıysa (log_enabled = false) LOG isteği yok sayılır -> RUN */
+static void test_calibrate_log_disabled_falls_back_to_run(void)
+{
+    app_mode_input_t in = empty_input();
+    in.log_enabled = false;
+    in.log_requested = true;
+    in.btn = BTN_HELD_AT_BOOT;
+    in.cal_done = true;
+    in.cal_ok = true;
+    TEST_ASSERT_EQUAL_INT(MODE_RUN, app_mode_next(MODE_CALIBRATE, &in));
+}
+
+/* LOG'dan çıkış yok (yalnızca reset); sensör hatası FAULT'a geçirmez */
+static void test_log_sticky_and_no_fault_on_sensor_error(void)
+{
+    app_mode_input_t in = empty_input();
+    in.i2c_err_streak = PD_I2C_RETRIES + 10;
+    in.btn = BTN_LONG;
+    in.sensor_ok = false;
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_LOG, &in));
+
+    in = empty_input();
+    in.btn = BTN_SHORT;
+    in.cal_done = true;
+    in.sensor_ok = true;
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_LOG, &in));
+}
+
+/* Tam LOG açılış zinciri: BOOT -> SELFTEST -> CALIBRATE -> LOG (kalıcı) */
+static void test_full_log_lifecycle(void)
+{
+    sys_mode_t m = MODE_BOOT;
+    app_mode_input_t in = empty_input();
+
+    in.boot_done = true;
+    m = app_mode_next(m, &in);
+    TEST_ASSERT_EQUAL_INT(MODE_SELFTEST, m);
+
+    in = empty_input();
+    in.who_am_i_checked = true;
+    in.who_am_i_ok = true;
+    m = app_mode_next(m, &in);
+    TEST_ASSERT_EQUAL_INT(MODE_CALIBRATE, m);
+
+    in = empty_input();
+    in.log_enabled = true;
+    in.log_requested = true;
+    in.cal_done = true;
+    in.cal_ok = true;
+    m = app_mode_next(m, &in);
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, m);
+
+    in = empty_input();
+    in.i2c_err_streak = PD_I2C_RETRIES;
+    in.btn = BTN_LONG;
+    m = app_mode_next(m, &in);
+    TEST_ASSERT_EQUAL_INT(MODE_LOG, m);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -233,5 +318,9 @@ int main(void)
     RUN_TEST(test_fault_recovery_and_stay);
     RUN_TEST(test_full_normal_lifecycle);
     RUN_TEST(test_invalid_inputs_keep_mode);
+    RUN_TEST(test_calibrate_to_log_when_requested_and_enabled);
+    RUN_TEST(test_calibrate_log_disabled_falls_back_to_run);
+    RUN_TEST(test_log_sticky_and_no_fault_on_sensor_error);
+    RUN_TEST(test_full_log_lifecycle);
     return UNITY_END();
 }

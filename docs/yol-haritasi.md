@@ -373,6 +373,14 @@ takmadan tüm kayıtlar üzerinde doğrulanır.
 
 - Kartı butona basılı açarak LOG moduna alın.
 
+**LOG modu nasıl kullanılır:** Kullanıcı butonunu (GPIO4) basılı tutarken kartın **EN** tuşuna basın (veya gücü verin). Açılışta tek bir `BOOT` satırı gider, kart ~1,5 s kalibre olur ve ardından 3 kısa bip (`PAT_SENS_HIGH`) ile LOG moduna geçip 200 Hz'de 16 byte'lık ikili çerçeveler göndermeye başlar; artık butonu bırakabilirsiniz (LOG'dan yalnızca reset ile çıkılır). Kayıt sırasında her hareketten hemen önce butona kısa basınca o tick'lerde `flags` bit 2 (`PD_FLAG_BUTTON`) 1 olur; tanınan hareketler LED/ses verir ve karar bit 1:0'a yazılır. **Uyarı:** Kayıt sürerken reset atmayın (yarım çerçeve ve sıra numarasının sıfırlanması sahte checksum/kayıp hatası üretir); kartı önce normal açın, PC'de kaydı başlatın, sonra butona basılı EN ile LOG'a geçin. PC'de seri monitör kapalıyken şu komutla kaydedin (bitince `decode.py` otomatik çalışıp CSV ve rapor üretir):
+
+```
+python tools/record.py --port COM9 -o data/raw/ece_web_01.bin
+```
+
+(Süreli kayıt için `--seconds 120` ekleyin; `COM9` yerine Aygıt Yöneticisi'ndeki port numarasını yazın.)
+
 **8.2 Kayıt protokolü** (her kişi için)
 
 | Oturum | İçerik | Dosya adı örneği |
