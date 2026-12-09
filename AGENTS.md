@@ -55,6 +55,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - `feedback_player` core modülü eklendi (23 test); servis katmanı (led + buzzer sürücülerine bağlama) sonra.
 - Ekran oyunu iskeleti (game/): protocol.js, aim_map.js, fare/klavye girişi.
 - Oyun mantığı (game_logic.js) eklendi: M1 – oyun fare ve klavyeyle oynanıyor.
+- Oyunda Web Serial bağlantısı ve kayıt oynatma eklendi; kartla oynama M3'te.
 - Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.

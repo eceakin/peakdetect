@@ -16,29 +16,113 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
+      padding: 10px 0;
+      box-sizing: border-box;
       background: #020617;
       color: #e2e8f0;
     }
-    .status-bar {
+    .panel {
       width: 960px;
       max-width: 95vw;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
+      gap: 6px;
       padding: 8px 12px;
       box-sizing: border-box;
       background: #0f172a;
       border: 1px solid #1e293b;
       border-radius: 6px;
-      font-size: 14px;
+      font-size: 13px;
     }
-    .status-bar strong {
+    .panel-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    button {
+      padding: 5px 11px;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      background: #1e293b;
       color: #f8fafc;
+      font-size: 13px;
+      cursor: pointer;
     }
-    .status-event {
+    button:hover:not(:disabled) {
+      background: #334155;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: #0f766e;
+      border-color: #14b8a6;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #115e59;
+    }
+    button.danger {
+      background: #991b1b;
+      border-color: #ef4444;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #7f1d1d;
+    }
+    .source-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .source-badge[data-source="Kart"] {
+      background: #064e3b;
+      border-color: #10b981;
+      color: #a7f3d0;
+    }
+    .source-badge[data-source="Oynatma"] {
+      background: #1e3a8a;
+      border-color: #3b82f6;
+      color: #bfdbfe;
+    }
+    .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color: #cbd5e1;
+    }
+    .counters {
+      display: flex;
+      gap: 10px;
+      color: #94a3b8;
+    }
+    .counters .cnt-valid { color: #4ade80; }
+    .counters .cnt-skipped { color: #facc15; }
+    .counters .cnt-corrupt { color: #f87171; }
+    .warning-banner {
+      display: none;
+      width: 960px;
+      max-width: 95vw;
+      padding: 7px 12px;
+      box-sizing: border-box;
+      border-radius: 6px;
+      background: #451a03;
+      border: 1px solid #d97706;
+      color: #fef3c7;
+      font-size: 13px;
+    }
+    .warning-banner.visible {
+      display: block;
     }
     canvas {
       display: block;
@@ -59,10 +143,28 @@
   </style>
 </head>
 <body>
-  <div class="status-bar">
-    <div>Giriş: <strong id="status-source">Fare/klavye</strong></div>
-    <div class="status-event">Son olay: <span id="status-event">—</span></div>
+  <div class="panel">
+    <div class="panel-row">
+      <div class="controls">
+        <button id="btn-connect" class="primary" type="button">Karta bağlan</button>
+        <button id="btn-replay" type="button">Kayıt aç</button>
+        <button id="btn-replay-stop" type="button" hidden>Oynatmayı durdur</button>
+        <input id="file-replay" type="file" accept=".txt,.log,text/plain" hidden>
+        <span>Giriş: <span id="status-source" class="source-badge" data-source="Fare/klavye">Fare/klavye</span></span>
+      </div>
+      <div class="mono">Son olay: <span id="status-event">—</span></div>
+    </div>
+    <div class="panel-row">
+      <div class="mono">Son sistem satırı: <span id="status-system">—</span></div>
+      <div class="counters mono">
+        <span>Geçerli: <strong id="cnt-valid" class="cnt-valid">0</strong></span>
+        <span>Atlanan: <strong id="cnt-skipped" class="cnt-skipped">0</strong></span>
+        <span>Bozuk: <strong id="cnt-corrupt" class="cnt-corrupt">0</strong></span>
+      </div>
+    </div>
   </div>
+
+  <div id="warning-banner" class="warning-banner" role="alert"></div>
 
   <canvas id="game-canvas" width="960" height="600"></canvas>
 

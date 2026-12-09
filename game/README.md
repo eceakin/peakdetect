@@ -22,9 +22,15 @@ Ardından Chrome veya Edge'de `http://localhost:8000` adresini açın.
 - **Space**: Nişangahı ekran ortasına al
 - **Enter**: Oyun bitti ekranında yeniden başlat
 
+### Web Serial ve kayıt oynatma
+
+- **Karta bağlan**: Chrome veya Edge üzerinde (`http://localhost:8000`) 115200 baud Web Serial portu açar, açılır açılmaz DTR/RTS sinyallerini kapatır. Bağlantı koparsa uyarı gösterir ve fare/klavye çalışmaya devam eder.
+- **Kayıt aç**: Bir seri çıktı kaydını (ör. `samples/ornek_kayit.txt`) seri porttan geliyormuş gibi oynatır (her `AIM` = 20 ms).
+- Üst çubukta giriş kaynağı (`Fare/klavye` | `Kart` | `Oynatma`), son `BOOT`/`CFG`/`CAL`/`ERR` satırı ve satır sayaçları (`Geçerli` / `Atlanan` / `Bozuk`) görünür.
+
 ## Testleri çalıştırma
 
-Saf mantık modülleri (`protocol.js`, `aim_map.js`, `game_logic.js`) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
+Saf mantık modülleri (`protocol.js`, `aim_map.js`, `game_logic.js`, `serial.js`'in saf fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
 
 ```powershell
 node --test "game/tests/*.test.js"
@@ -37,8 +43,10 @@ node --test "game/tests/*.test.js"
 - `protocol.js` – UART metin satırlarını (`BOOT`, `EVT`, `AIM`, `CFG`, `CAL`, `ERR`, `STAT`) doğrular ve ayrıştırır.
 - `aim_map.js` – `AIM` açılarını (0.1°) "kenar yöntemi" ve yaw sarmasıyla ekran koordinatına çevirir.
 - `input.js` – Tek giriş merkezi (`createInputHub`) ve fare/klavye kaynağı (`attachMouseKeyboard`).
+- `serial.js` – Web Serial bağlantısı, parça parça bayt satır bölücü, protokol→olay köprüsü ve kayıt oynatma zamanlayıcısı.
 - `game_logic.js` – Saf, tohumlu (deterministik) oyun mantığı (düşmanlar, büyüler, ICE kalkanı, bekleme, can/skor/dalga).
 - `render.js` – Canvas çizimi (düşmanlar, mermiler, ICE kalkanı, HUD, bekleme çubuğu, oyun bitti ekranı).
-- `main.js` – Oyun döngüsü (`requestAnimationFrame`, `dt`) ve olay bağlantısı.
-- `index.html` – Sayfa iskeleti ve durum satırı.
-- `tests/` – `protocol.js`, `aim_map.js` ve `game_logic.js` birim testleri.
+- `main.js` – Oyun döngüsü (`requestAnimationFrame`, `dt`), Web Serial / oynatma bağlantısı ve olay akışı.
+- `index.html` – Sayfa iskeleti, bağlantı/oynatma düğmeleri, sistem satırı ve sayaçlar.
+- `samples/ornek_kayit.txt` – `docs/protocol.md` örneklerinden üretilmiş ~4 saniyelik örnek seri kayıt.
+- `tests/` – `protocol.js`, `aim_map.js`, `game_logic.js` ve `serial.js` birim testleri.
