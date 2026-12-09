@@ -91,6 +91,9 @@ bringup/<ad>/
 - **5.7 `button_reg` istisnası:** aynı kural, `# BTN`, `# REG` satırları (görev
   `2026-12-09_bringup-button_reg`). Biçimlendirme ve gruplama yalnızca `bringup/button_reg/main/main.c`'dedir;
   `button` sürücüsü yazdırma yapmaz. 5.7 monitörle doğrulanır.
+- **5.8 `tones` istisnası:** aynı kural, `# BUZZ`, `# REG`, `# PCNT`, `# TONE` satırları.
+  Biçimlendirme yalnızca `bringup/tones/main/main.c`'dedir; `buzzer` sürücüsü yazdırma yapmaz.
+  5.8 monitörle ve kulakla doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -133,7 +136,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | **Bitti** (2026-12-08): WHO_AM_I = 0x68 (beklenen 0x70 değil; `PD_WHO_AM_I_EXPECTED` 0x68 yapıldı), düz az ort 4089, ters −4242; D2 pitch doğrudan, yaw çıkarımla doğrulandı (doğrudan kontrol M3'te); kanıt `docs/test_records/2026-12-08_imu_raw.txt` |
 | 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Bitti (5 × 10 s, hepsi CHECK=OK; `docs/test_records/2026-12-09_tick_reg.txt`) |
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | **Bitti** (2026-12-09): RUE=1 RDE=0, REG CHECK=OK; zıplama 2 bırakmada (3 kenar/266 µs, 2 kenar/272 µs), en uzun 0.27 ms < 30 ms; kanıt `docs/test_records/2026-12-09_button_reg.txt` |
-| 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | Başlanmadı |
+| 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | **Bitti** (2026-12-09): `REG CHECK=OK`, 6 ton duyuldu ve giderek tizleşti; PCNT ölçümü 500..2400 Hz hepsi sapma `+0.00%` (`PASS=6/6`); kanıt `docs/test_records/2026-12-09_tones.txt` |
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | Başlanmadı |
 | 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | **Bitti** (2026-12-09): 23 938 çerçeve, 0 checksum, kayıp %0.067 (15'i EN reseti, gerçek 1), düz az ort 4093; kanıt `docs/test_records/2026-12-09_stream.txt` |
 
@@ -446,6 +449,57 @@ Adımlar:
 (1 ise 30 ms debounce yeterli; 0 ise değer kaydedilir, `PD_DEBOUNCE_SAMPLES` değişikliği ekip
 onayıyla). Hiç zıplama görülmezse (`BOUNCE_SEEN=0`) bu da kaydedilir. Monitör çıktısı
 `docs/test_records/YYYY-MM-DD_button_reg.txt`'ye yazılır.
+
+### 5.8 `tones`: kartta deneme
+
+`buzzer` sürücüsü (`drivers/buzzer.c`): LEDC LSTIMER0 + LSCH0 register seviyesinde (`driver/ledc.h`
+ve `driver/gpio.h` kullanılmaz; öneri Bölüm 13 LEDC tablosu). DPORT üzerinden LEDC saati açılır,
+`LEDC_CONF_REG.APB_CLK_SEL = 1` (80 MHz), 10 bit çözünürlük, 10.8 sabit noktalı `DIV_NUM`
+(`80 MHz / (1024 · f)`), %50 görev oranı (`512 << 4`), `PARA_UP` ile kilitleme; GPIO18 GPIO matrisi
+üzerinden `LEDC_LS_SIG_OUT0_IDX` (79) çıkışına bağlanır.
+
+Mantık analizörü olmadığı için frekansı kart kendisi ölçer: `bringup/tones` yalnızca ölçüm aracı
+olarak ESP-IDF `esp_driver_pcnt` sürücüsünü kullanır. `pcnt_new_channel` GPIO18'in giriş yolunu
+(`FUN_IE=1`) açarken LEDC çıkış yönlendirmesini ve `GPIO_ENABLE` bitini korur; böylece her ton için
+1 saniyedeki yükselen kenar sayısı ölçülür.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tones build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tones -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tones -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; sayılar örnektir):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# BUZZ INIT ESP_OK
+# REG CLK_EN=0x........ b11=1 LEDC_CONF=0x00000001
+# REG LSTIMER0_CONF=0x0280000A RES=10 TICK=1
+# REG LSCH0_CONF0=0x00000000 HPOINT=0 DUTY=0
+# REG GPIO_EN=0x........ b18=1 OUT_SEL=79 MUX=0x00002800
+# REG CHECK=OK
+# PCNT INIT ESP_OK PIN=18
+# TONE ROUND 1
+# TONE hedef=500 olculen=500 sapma=+0.00%
+# TONE hedef=1000 olculen=1000 sapma=+0.00%
+# TONE hedef=1200 olculen=1200 sapma=+0.00%
+# TONE hedef=1500 olculen=1500 sapma=+0.00%
+# TONE hedef=2000 olculen=2000 sapma=+0.00%
+# TONE hedef=2400 olculen=2400 sapma=+0.00%
+# TONE CHECK=OK PASS=6/6
+```
+
+**Bitti kriteri:** `# REG CHECK=OK`, altı tonun hepsi (500, 1000, 1200, 1500, 2000, 2400 Hz)
+kulakla duyuluyor ve her birinde ölçülen frekans hedefin ±%5 içinde (`# TONE CHECK=OK PASS=6/6`).
+Monitör çıktısı `docs/test_records/YYYY-MM-DD_tones.txt`'ye yazılır.
 
 ### 5.10 `stream`: kartta deneme
 
