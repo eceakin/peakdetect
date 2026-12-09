@@ -7,7 +7,7 @@ Protokol değişirse aynı commit'te: docs/protocol.md + frame_codec.c + bu dosy
 1) 16 byte'lık ham veri çerçevesi (LOG modu):
      0     sync 0xA5
      1     seq (0..255)
-     2     flags
+     2     flags (bit 5 = sensör okuma hatası, Sürüm 3; bit 7:6 ayrılmış)
      3..14 ax, ay, az, gx, gy, gz  (int16, little-endian, ham LSB)
      15    byte 1..14'ün XOR'u
 
@@ -31,6 +31,8 @@ FLAG_DECISION_MASK = 0x03
 FLAG_BUTTON = 0x04
 FLAG_SATURATED = 0x08
 FLAG_FROZEN = 0x10
+FLAG_SENSOR_ERR = 0x20     # Sürüm 3: sensör okunamadı, eksenler önceki başarılı örnek (yoksa 0)
+FLAG_RESERVED_MASK = 0xC0  # bit 7:6, her zaman 0 gönderilir
 
 GESTURES = {0: "NONE", 1: "WEB", 2: "ICE", 3: "FIRE"}
 
@@ -71,6 +73,10 @@ class Frame:
     def frozen(self) -> bool:
         return bool(self.flags & FLAG_FROZEN)
 
+    @property
+    def sensor_err(self) -> bool:
+        return bool(self.flags & FLAG_SENSOR_ERR)
+
     def as_row(self) -> list[int]:
         return [self.seq, self.flags, self.ax, self.ay, self.az, self.gx, self.gy, self.gz]
 
@@ -85,7 +91,7 @@ def checksum(buf: bytes) -> int:
 
 def pack(f: Frame) -> bytes:
     """Frame -> 16 byte (testler ve yapay veri için; ayrılmış flag bitleri sıfırlanır)."""
-    body = _BODY.pack(f.seq & 0xFF, f.flags & 0x1F, f.ax, f.ay, f.az, f.gx, f.gy, f.gz)
+    body = _BODY.pack(f.seq & 0xFF, f.flags & ~FLAG_RESERVED_MASK & 0xFF, f.ax, f.ay, f.az, f.gx, f.gy, f.gz)
     buf = bytes([SYNC]) + body
     return buf + bytes([checksum(buf + b"\x00")])
 
@@ -104,6 +110,7 @@ class ParserStats:
     lost: int = 0             # seq atlamasından anlaşılan kayıp çerçeve
     skipped_bytes: int = 0    # çerçeve dışı byte (BOOT satırı, eşleşme kaybı)
     buttons: int = 0          # buton işaretli çerçeve
+    sensor_errors: int = 0    # sensör hatası işaretli çerçeve (flags bit 5; kayıp sayılmaz)
 
 
 class FrameParser:
@@ -161,6 +168,8 @@ class FrameParser:
             self.stats.frames += 1
             if f.button:
                 self.stats.buttons += 1
+            if f.sensor_err:
+                self.stats.sensor_errors += 1
             self._locked = True
             self._flush_text()
             del buf[:FRAME_LEN]

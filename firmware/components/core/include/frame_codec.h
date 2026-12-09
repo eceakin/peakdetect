@@ -26,7 +26,8 @@
 #define PD_FLAG_BUTTON 0x04u        /* bit 2: buton işareti */
 #define PD_FLAG_SATURATED 0x08u     /* bit 3: doymuş örnek */
 #define PD_FLAG_FROZEN 0x10u        /* bit 4: yerçekimi tahmini donuk */
-#define PD_FLAG_RESERVED_MASK 0xE0u /* bit 7:5: her zaman 0 */
+#define PD_FLAG_SENSOR_ERR 0x20u    /* bit 5: sensör okunamadı; eksenler önceki başarılı örnek */
+#define PD_FLAG_RESERVED_MASK 0xC0u /* bit 7:6: her zaman 0 (Protokol Sürüm 3) */
 
 /* Çerçevenin içeriği (sync ve checksum hariç) */
 typedef struct {
@@ -45,7 +46,7 @@ typedef enum {
 /* Byte 1..14'ün XOR'u */
 uint8_t frame_checksum(const uint8_t buf[PD_FRAME_LEN]);
 
-/* f -> 16 byte. Ayrılmış flag bitleri (7:5) sıfırlanarak yazılır. */
+/* f -> 16 byte. Ayrılmış flag bitleri (7:6) sıfırlanarak yazılır. */
 void frame_pack(const log_frame_t *f, uint8_t out[PD_FRAME_LEN]);
 
 /* 16 byte -> f. FRAME_OK değilse f'ye dokunulmaz. */

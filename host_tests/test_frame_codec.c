@@ -116,7 +116,72 @@ static void test_reserved_flag_bits_cleared(void)
     f.flags = 0xFF;
     uint8_t buf[PD_FRAME_LEN];
     frame_pack(&f, buf);
-    TEST_ASSERT_EQUAL_HEX8(0x1F, buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x3F, buf[2]); /* Sürüm 3: yalnızca bit 7:6 temizlenir */
+    TEST_ASSERT_EQUAL_HEX8(0x00, buf[2] & PD_FLAG_RESERVED_MASK);
+}
+
+/* Protokol Sürüm 3: bit 5 (sensör hatası) ayrılmış maskede değil, tek bit, diğerleriyle çakışmaz */
+static void test_sensor_err_flag_value(void)
+{
+    TEST_ASSERT_EQUAL_HEX8(0x20, PD_FLAG_SENSOR_ERR);
+    TEST_ASSERT_EQUAL_HEX8(0xC0, PD_FLAG_RESERVED_MASK);
+    TEST_ASSERT_EQUAL_HEX8(0x00, PD_FLAG_SENSOR_ERR & PD_FLAG_RESERVED_MASK);
+    TEST_ASSERT_EQUAL_HEX8(0x00, PD_FLAG_SENSOR_ERR & (PD_FLAG_DECISION_MASK | PD_FLAG_BUTTON |
+                                                      PD_FLAG_SATURATED | PD_FLAG_FROZEN));
+    /* Tanımlı bitler + ayrılmış bitler byte'ı tam kaplar */
+    TEST_ASSERT_EQUAL_HEX8(0xFF, PD_FLAG_DECISION_MASK | PD_FLAG_BUTTON | PD_FLAG_SATURATED |
+                                     PD_FLAG_FROZEN | PD_FLAG_SENSOR_ERR | PD_FLAG_RESERVED_MASK);
+}
+
+/* Bit 5 tek başına paketlenip çözülünce korunur */
+static void test_sensor_err_flag_roundtrip(void)
+{
+    log_frame_t in = sample_frame();
+    in.flags = PD_FLAG_SENSOR_ERR;
+    uint8_t buf[PD_FRAME_LEN];
+    frame_pack(&in, buf);
+    TEST_ASSERT_EQUAL_HEX8(PD_FLAG_SENSOR_ERR, buf[2]);
+
+    log_frame_t out;
+    TEST_ASSERT_EQUAL(FRAME_OK, frame_unpack(buf, &out));
+    TEST_ASSERT_EQUAL_HEX8(PD_FLAG_SENSOR_ERR, out.flags);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(in.accel, out.accel, 3);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(in.gyro, out.gyro, 3);
+}
+
+/* Bit 5 diğer bayraklarla birlikteyken korunur; bit 6 ve 7 ayrı ayrı temizlenir */
+static void test_sensor_err_with_other_flags_and_reserved(void)
+{
+    log_frame_t f = sample_frame();
+    uint8_t buf[PD_FRAME_LEN];
+
+    f.flags = (uint8_t)(GESTURE_ICE | PD_FLAG_SATURATED | PD_FLAG_SENSOR_ERR);
+    frame_pack(&f, buf);
+    TEST_ASSERT_EQUAL_HEX8(0x2A, buf[2]);
+
+    f.flags = (uint8_t)(PD_FLAG_SENSOR_ERR | 0x40u); /* bit 6 ayrılmış */
+    frame_pack(&f, buf);
+    TEST_ASSERT_EQUAL_HEX8(PD_FLAG_SENSOR_ERR, buf[2]);
+
+    f.flags = (uint8_t)(PD_FLAG_SENSOR_ERR | 0x80u); /* bit 7 ayrılmış */
+    frame_pack(&f, buf);
+    TEST_ASSERT_EQUAL_HEX8(PD_FLAG_SENSOR_ERR, buf[2]);
+
+    f.flags = 0xC0u; /* yalnızca ayrılmış bitler -> 0 */
+    frame_pack(&f, buf);
+    TEST_ASSERT_EQUAL_HEX8(0x00, buf[2]);
+    log_frame_t out;
+    TEST_ASSERT_EQUAL(FRAME_OK, frame_unpack(buf, &out)); /* checksum temizlenmiş byte'la */
+}
+
+/* frame_from_raw bayrağı olduğu gibi taşır (bit 5 dahil) */
+static void test_frame_from_raw_keeps_sensor_err(void)
+{
+    imu_raw_t raw = {.accel = {0, 0, 4096}, .gyro = {0, 0, 0}, .temp = 0};
+    log_frame_t f;
+    frame_from_raw(&raw, 255, (uint8_t)(PD_FLAG_SENSOR_ERR | PD_FLAG_SATURATED), &f);
+    TEST_ASSERT_EQUAL_UINT8(255, f.seq);
+    TEST_ASSERT_EQUAL_HEX8(0x28, f.flags);
 }
 
 static void test_frame_from_raw_drops_temperature(void)
@@ -339,6 +404,10 @@ int main(void)
     RUN_TEST(test_any_single_bit_flip_is_detected);
     RUN_TEST(test_bad_sync_rejected_and_output_untouched);
     RUN_TEST(test_reserved_flag_bits_cleared);
+    RUN_TEST(test_sensor_err_flag_value);
+    RUN_TEST(test_sensor_err_flag_roundtrip);
+    RUN_TEST(test_sensor_err_with_other_flags_and_reserved);
+    RUN_TEST(test_frame_from_raw_keeps_sensor_err);
     RUN_TEST(test_frame_from_raw_drops_temperature);
     RUN_TEST(test_write_sample_bin_file);
     /* metin satırları */

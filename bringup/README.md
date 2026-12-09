@@ -81,6 +81,10 @@ bringup/<ad>/
   (kullanıcı isteği, görev `2026-12-08_bringup-imu_raw`). Biçimlendirme yalnızca
   `bringup/imu_raw/main/main.c`'dedir; `mpu6500` sürücüsü yazdırma yapmaz. `BOOT` satırı
   protokoldeki gibidir (`imu_id` gerçek WHO_AM_I). 5.5 monitörle doğrulanır.
+- **5.10 `stream` LOG modundadır, istisna değildir:** açılışta tek `BOOT` satırı, sonra yalnızca
+  16 byte'lık ikili çerçeveler (`docs/protocol.md` Bölüm 2). Hiçbir `# ` satırı ya da başka metin
+  yazılmaz; IMU init hatası da porta yazılmaz (çerçeveler flags bit 5 ile gider). Monitörle değil,
+  `tools/record.py` + `tools/decode.py` ile doğrulanır.
 - **5.6 `tick_reg` istisnası:** aynı kural, `# TB`, `# REG`, `# TICK` satırları (görev
   `2026-12-09_bringup-tick_reg`). Biçimlendirme yalnızca `bringup/tick_reg/main/main.c`'dedir;
   `timebase` sürücüsü yazdırma yapmaz. 5.6 monitörle (ve GPIO23'te mantık analizörüyle) doğrulanır.
@@ -128,7 +132,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | Başlanmadı |
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | Başlanmadı |
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | Başlanmadı |
-| 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | Başlanmadı |
+| 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | **Bitti** (2026-12-09): 23 938 çerçeve, 0 checksum, kayıp %0.067 (15'i EN reseti, gerçek 1), düz az ort 4093; kanıt `docs/test_records/2026-12-09_stream.txt` |
 
 Ayrıntılı kriterler: `docs/yol-haritasi.md` Adım 5.
 
@@ -362,6 +366,65 @@ BOOT,0.1.0,POWERON,0x00
 **Bitti kriteri:** `# REG CHECK=OK`; her `# TICK SUM` satırında N = 2000 ± 1, MISS = 0, TO = 0 ve
 `# TICK CHECK=OK` (en kısa aralık ≥ 4800 µs, en uzun ≤ 5200 µs); en az 3 özet (30 s) art arda OK.
 Monitör çıktısı `docs/test_records/YYYY-MM-DD_tick_reg.txt`'ye yazılır.
+
+### 5.10 `stream`: kartta deneme
+
+Program: `mpu6500` (14 byte burst) + `timebase` (TG0 T0, 200 Hz) + core `frame_codec`. Akış görevi
+çekirdek 1'de, öncelik 20; her 5 ms bildiriminde bir çerçeve: `frame_from_raw` → `frame_pack` →
+`uart_link_write_bytes` (beklemez, yer yoksa atar). `seq` her çerçevede +1 (8 bit sarar).
+I²C okuma hatasında eksenler önceki başarılı örnek, flags bit 5 (`PD_FLAG_SENSOR_ERR`); doymuş
+örnekte bit 3. Görev tik kaçırırsa `seq` kaçan tik kadar atlar (alıcı kayıp sayar). Hat yükü
+16 B × 200 Hz = 3200 B/s, 115200 baud 8N1'in ~%28'i.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\stream build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\stream -p COM9 flash
+```
+
+Kayıt (monitör kapalı olmalı; port aynı anda tek programa açılır). Kayıt ve CSV depoya girmesin
+diye `build/` altına yazılır (`.gitignore`: `build/`). `record.py` çıktı dosyası varsa durur;
+her denemede yeni ad verin:
+
+```
+python tools/record.py --port COM9 -o build/stream/stream_120s.bin --seconds 120
+```
+
+1. Kartı masaya **düz** koyun (MPU yazılı yüzü yukarı), komutu çalıştırın.
+2. `record.py` DTR/RTS'yi düşük tutar, port açılışı kartı reset'lemez. `BOOT` satırını da kayda
+   almak için kayıt başladıktan sonra **EN**'e bir kez basın (ROM açılış metni `atlanan byte`
+   sayacına gider; sorun değildir).
+3. İlk birkaç saniye kartı oynatmayın (az ≈ 4096 kontrolü), sonra elle hafifçe çevirebilirsiniz.
+4. Ekranda saniyede bir satır: `~200 cerceve/s`, `kayip` ve `checksum` 0 kalmalı.
+5. 120 s sonunda `record.py` `decode.py`'yi kendisi çalıştırır: CSV
+   `build/stream/stream_120s.csv`'ye yazılır ve rapor basılır. Ayrıca elle:
+   ```
+   python tools/decode.py build/stream/stream_120s.bin -o build/stream/stream_120s.csv
+   ```
+6. az kontrolü: CSV'nin ilk satırlarında (`seq,flags,ax,ay,az,gx,gy,gz`) `az` ≈ 4096,
+   `ax`, `ay` ≈ 0, `flags` 0.
+
+Beklenen rapor (sayılar örnektir):
+
+```
+cerceve          : 24000        (EN'e basıldıysa birkaç yüz eksik olabilir)
+sure             : 120.0 s
+checksum hatasi  : 0
+kayip cerceve    : 0 (%0.000)
+sensor hatasi    : 0
+metin satiri     : BOOT,0.1.0,POWERON,0x68
+SONUC            : TAMAM
+```
+
+- `sensor hatasi` > 0: I²C okuma hatası (kablolar, 5.4/5.5'e dönün). Bu çerçeveler kayıp sayılmaz.
+- `BOOT,...,NONE`: IMU okunamadı; bütün çerçeveler bit 5'li ve eksenler 0 olur.
+- `kayip` > 0 ama `checksum` 0: TX tamponu dolup çerçeve atıldı ya da görev tik kaçırdı.
+
+**Bitti kriteri:** decode raporu ≈ 24 000 çerçeve, `checksum hatasi : 0`, kayıp < %0.1
+(`SONUC : TAMAM`); düzken ilk saniyelerde az ≈ 4096. Kanıt
+`docs/test_records/YYYY-MM-DD_stream.txt`'ye **yalnızca rapor metni** olarak yazılır; `.bin` ve
+`.csv` depoya girmez.
 
 ## Kanıt
 

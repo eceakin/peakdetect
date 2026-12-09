@@ -53,7 +53,8 @@
 #define UART_LINK_READ_ONE 1
 
 static bool s_ready;       /* sürücü kuruldu mu */
-static uint32_t s_dropped; /* atılan satır sayısı */
+static uint32_t s_dropped;     /* atılan satır sayısı */
+static uint32_t s_dropped_bin; /* atılan ikili yazma (çerçeve) sayısı */
 
 esp_err_t uart_link_init(void)
 {
@@ -114,6 +115,30 @@ bool uart_link_write_line(const char *line, size_t len)
     return true;
 }
 
+bool uart_link_write_bytes(const uint8_t *buf, size_t len)
+{
+    /* Üst sınır PD_LINE_MAX: beklemeden sığma koşulu (dosya başı) len <= PD_LINE_MAX için türetildi */
+    if (!s_ready || buf == NULL || len == 0 || len > PD_LINE_MAX) {
+        s_dropped_bin++;
+        return false;
+    }
+
+    /* write_line ile aynı koşul (dosya başındaki açıklama). len <= PD_LINE_MAX, taşma yok. */
+    size_t free_bytes = 0;
+    if (uart_get_tx_buffer_free_size(PD_UART_PORT, &free_bytes) != ESP_OK ||
+        free_bytes < 2 * (len + UART_LINK_RB_ITEM_HDR)) {
+        s_dropped_bin++;
+        return false;
+    }
+
+    /* Tek çağrı: çerçeve tampona bütün olarak girer, bölünmez */
+    if (uart_write_bytes(PD_UART_PORT, buf, len) != (int)len) {
+        s_dropped_bin++;
+        return false;
+    }
+    return true;
+}
+
 int uart_link_read_byte(void)
 {
     if (!s_ready) {
@@ -129,4 +154,9 @@ int uart_link_read_byte(void)
 uint32_t uart_link_dropped(void)
 {
     return s_dropped;
+}
+
+uint32_t uart_link_dropped_bin(void)
+{
+    return s_dropped_bin;
 }
