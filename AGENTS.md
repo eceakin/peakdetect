@@ -51,6 +51,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
   GPIO18 matris `LEDC_LS_SIG_OUT0_IDX`). PCNT ile 500..2400 Hz'in 6'sı da sapma `+0.00%` ölçüldü ve kulakla duyuldu.
 - `calibration` core modülü eklendi (21 test); servis katmanı (NVS, CAL satırı, desen) sonra.
 - `event_reporter` core modülü eklendi (22 test); `sampling_task` bağlantısı sonra.
+- `button_handler` core modülü eklendi (14 test); servis katmanı (GPIO4 ISR bayrağı + 200 Hz seviye örnekleme) sonra.
 - Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.
