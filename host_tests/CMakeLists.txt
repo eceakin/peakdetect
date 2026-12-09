@@ -54,6 +54,7 @@ pd_add_test(test_aim_tracker signals)
 pd_add_test(test_calibration signals)
 pd_add_test(test_event_reporter)
 pd_add_test(test_button_handler)
+pd_add_test(test_feedback_player)
 
 # --- Komut satırı programları ---
 add_executable(replay replay_main.c)            # replay <csv> [--sens] [--all] [-o]

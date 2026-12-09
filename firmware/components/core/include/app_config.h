@@ -123,11 +123,55 @@
 #define PD_AIM_YAW_SIGN 1      /* +1 ya da -1: sensör yönü ters takıldıysa (D2, gerçek kartla doğrulanacak) */
 #define PD_AIM_PITCH_SIGN 1    /* +1 ya da -1: aynı sebeple */
 
+/* ---------------- Geri bildirim desenleri (feedback_player, öneri Bölüm 9) ---------------- */
+/* Frekanslar (Hz) */
+#define PD_FB_WEB_HZ        2000 /* Hz, WEB tek ötüş */
+#define PD_FB_ICE_HZ_1      1200 /* Hz, ICE yükselen 1. ton */
+#define PD_FB_ICE_HZ_2      2400 /* Hz, ICE yükselen 2. ton */
+#define PD_FB_FIRE_HZ_1     1500 /* Hz, FIRE düşen 1. basamak */
+#define PD_FB_FIRE_HZ_2     1200 /* Hz, FIRE düşen 2. basamak */
+#define PD_FB_FIRE_HZ_3     1000 /* Hz, FIRE düşen 3. basamak */
+#define PD_FB_FIRE_HZ_4     500  /* Hz, FIRE düşen 4. basamak */
+#define PD_FB_SENS_HZ       1000 /* Hz, hassasiyet bip tonu */
+#define PD_FB_CAL_START_HZ  500  /* Hz, kalibrasyon başlangıç tonu */
+#define PD_FB_CAL_OK_HZ_1   1000 /* Hz, kalibrasyon başarılı 1. ton */
+#define PD_FB_CAL_OK_HZ_2   2000 /* Hz, kalibrasyon başarılı 2. ton */
+#define PD_FB_CAL_FAIL_HZ   500  /* Hz, kalibrasyon başarısız tonu */
+#define PD_FB_BOOT_HZ       1500 /* Hz, açılış bip tonu */
+#define PD_FB_FAULT_HZ      500  /* Hz, hata uyarı tonu */
+
+/* Süreler (ms ve tick; hepsi PD_TICK_MS = 5 ms'nin katı) */
+#define PD_FB_WEB_TONE_MS         80                                         /* ms, WEB ötüş süresi */
+#define PD_FB_WEB_TONE_TICKS      PD_MS_TO_TICKS(PD_FB_WEB_TONE_MS)          /* tick, 16 */
+#define PD_FB_ICE_STEP_MS         100                                        /* ms, ICE her ton basamağı */
+#define PD_FB_ICE_STEP_TICKS      PD_MS_TO_TICKS(PD_FB_ICE_STEP_MS)          /* tick, 20 */
+#define PD_FB_FIRE_STEP_MS        75                                         /* ms, FIRE her ton basamağı (4 x 75 = 300 ms) */
+#define PD_FB_FIRE_STEP_TICKS     PD_MS_TO_TICKS(PD_FB_FIRE_STEP_MS)         /* tick, 15 */
+#define PD_FB_SENS_BEEP_MS        60                                         /* ms, hassasiyet bip ve ara süresi */
+#define PD_FB_SENS_BEEP_TICKS     PD_MS_TO_TICKS(PD_FB_SENS_BEEP_MS)         /* tick, 12 */
+#define PD_FB_CAL_START_MS        200                                        /* ms, kalibrasyon başlangıç bip ve LED süresi */
+#define PD_FB_CAL_START_TICKS     PD_MS_TO_TICKS(PD_FB_CAL_START_MS)         /* tick, 40 */
+#define PD_FB_CAL_OK_STEP_MS      80                                         /* ms, kalibrasyon başarılı her ton basamağı */
+#define PD_FB_CAL_OK_STEP_TICKS   PD_MS_TO_TICKS(PD_FB_CAL_OK_STEP_MS)       /* tick, 16 */
+#define PD_FB_CAL_FAIL_STEP_MS    100                                        /* ms, kalibrasyon başarısız bip ve ara süresi */
+#define PD_FB_CAL_FAIL_STEP_TICKS PD_MS_TO_TICKS(PD_FB_CAL_FAIL_STEP_MS)     /* tick, 20 */
+#define PD_FB_BOOT_STEP_MS        50                                         /* ms, açılış LED testi basamağı (3 x 50 = 150 ms) ve bip süresi */
+#define PD_FB_BOOT_STEP_TICKS     PD_MS_TO_TICKS(PD_FB_BOOT_STEP_MS)         /* tick, 10 */
+#define PD_FB_FAULT_LED_MS        500                                        /* ms, hata uyarı sarı LED toplam süresi */
+#define PD_FB_FAULT_LED_TICKS     PD_MS_TO_TICKS(PD_FB_FAULT_LED_MS)         /* tick, 100 */
+#define PD_FB_FAULT_STEP_MS       80                                         /* ms, hata uyarı bip ve ara süresi */
+#define PD_FB_FAULT_STEP_TICKS    PD_MS_TO_TICKS(PD_FB_FAULT_STEP_MS)        /* tick, 16 */
+
 /* ---------------- Derleme zamanı kontrolleri ---------------- */
 #if (PD_WINDOW_MS % PD_TICK_MS) || (PD_COOLDOWN_MS % PD_TICK_MS) || \
     (PD_ABILITY_LED_MS % PD_TICK_MS) || (PD_LONG_PRESS_MS % PD_TICK_MS) || \
     (PD_AIM_PERIOD_MS % PD_TICK_MS) || (PD_AIM_CALM_MS % PD_TICK_MS) || \
-    (PD_AIM_LOOKBACK_MS % PD_TICK_MS) || (PD_CALIB_SETTLE_MS % PD_TICK_MS)
+    (PD_AIM_LOOKBACK_MS % PD_TICK_MS) || (PD_CALIB_SETTLE_MS % PD_TICK_MS) || \
+    (PD_FB_WEB_TONE_MS % PD_TICK_MS) || (PD_FB_ICE_STEP_MS % PD_TICK_MS) || \
+    (PD_FB_FIRE_STEP_MS % PD_TICK_MS) || (PD_FB_SENS_BEEP_MS % PD_TICK_MS) || \
+    (PD_FB_CAL_START_MS % PD_TICK_MS) || (PD_FB_CAL_OK_STEP_MS % PD_TICK_MS) || \
+    (PD_FB_CAL_FAIL_STEP_MS % PD_TICK_MS) || (PD_FB_BOOT_STEP_MS % PD_TICK_MS) || \
+    (PD_FB_FAULT_LED_MS % PD_TICK_MS) || (PD_FB_FAULT_STEP_MS % PD_TICK_MS)
 #error "app_config.h: tüm süreler 5 ms'nin katı olmalı"
 #endif
 
