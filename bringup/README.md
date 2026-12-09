@@ -94,6 +94,8 @@ bringup/<ad>/
 - **5.8 `tones` istisnası:** aynı kural, `# BUZZ`, `# REG`, `# PCNT`, `# TONE` satırları.
   Biçimlendirme yalnızca `bringup/tones/main/main.c`'dedir; `buzzer` sürücüsü yazdırma yapmaz.
   5.8 monitörle ve kulakla doğrulanır.
+- **5.9 `wdt_test` istisnası:** aynı kural, `# WDT`, `# REG` satırları. Biçimlendirme yalnızca
+  `bringup/wdt_test/main/main.c`'dedir; `wdt` sürücüsü yazdırma yapmaz. 5.9 monitörle doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -137,7 +139,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Bitti (5 × 10 s, hepsi CHECK=OK; `docs/test_records/2026-12-09_tick_reg.txt`) |
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | **Bitti** (2026-12-09): RUE=1 RDE=0, REG CHECK=OK; zıplama 2 bırakmada (3 kenar/266 µs, 2 kenar/272 µs), en uzun 0.27 ms < 30 ms; kanıt `docs/test_records/2026-12-09_button_reg.txt` |
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | **Bitti** (2026-12-09): `REG CHECK=OK`, 6 ton duyuldu ve giderek tizleşti; PCNT ölçümü 500..2400 Hz hepsi sapma `+0.00%` (`PASS=6/6`); kanıt `docs/test_records/2026-12-09_tones.txt` |
-| 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | Başlanmadı |
+| 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | **Bitti** (2026-12-09): `REG CHECK=OK`, 50 besleme (5 s) sorunsuz, HANG'den ~500 ms sonra `TG0WDT_SYS_RESET` ve yeni `BOOT,...,TASK_WDT`; kanıt `docs/test_records/2026-12-09_wdt_test.txt` |
 | 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | **Bitti** (2026-12-09): 23 938 çerçeve, 0 checksum, kayıp %0.067 (15'i EN reseti, gerçek 1), düz az ort 4093; kanıt `docs/test_records/2026-12-09_stream.txt` |
 
 Ayrıntılı kriterler: `docs/yol-haritasi.md` Adım 5.
@@ -500,6 +502,62 @@ BOOT,0.1.0,POWERON,0x00
 **Bitti kriteri:** `# REG CHECK=OK`, altı tonun hepsi (500, 1000, 1200, 1500, 2000, 2400 Hz)
 kulakla duyuluyor ve her birinde ölçülen frekans hedefin ±%5 içinde (`# TONE CHECK=OK PASS=6/6`).
 Monitör çıktısı `docs/test_records/YYYY-MM-DD_tones.txt`'ye yazılır.
+
+### 5.9 `wdt_test`: kartta deneme
+
+`wdt` sürücüsü (`drivers/wdt.c`): TG0 MWDT (Timer Group 0 Main Watchdog Timer) register seviyesinde
+(`esp_task_wdt` API'si yok; öneri Bölüm 13 Watchdog tablosu). Yazma kilidi `0x50D83AA1` ile açılır,
+saat bölücü `80` (80 MHz / 80 = 1 MHz, 1 sayım = 1 µs), Stage 0 zaman aşımı `PD_WDT_TIMEOUT_MS`
+(500 ms = 500 000 sayım) → doğrudan sistem reset'i (`WDT_STG0 = 3`, `TG0WDT_SYS_RESET`), ardından
+yazma koruması tekrar kilitlenir.
+
+ESP-IDF'in kendi Task Watchdog'u (TWDT) da TG0 MWDT'yi kullandığı için `bringup/wdt_test/sdkconfig.defaults`
+içinde `CONFIG_ESP_TASK_WDT_EN=n` ile kapatılır (buna bağlı `ESP_TASK_WDT_INIT` ve IDLE izlemeleri de
+kapanır). Interrupt Watchdog (TG1 MWDT) açık kalır.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\wdt_test build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\wdt_test -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\wdt_test -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; sayılar örnektir):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# WDT INIT ESP_OK TIMEOUT_MS=500
+# REG TG0_CLK=1 WAS_ON=1 PERIP_CLK_EN=0x........
+# REG WDTCONFIG0=0xE01F8000 EN=1 STG0=3
+# REG WDTCONFIG1=0x00500000 PRESCALE=80
+# REG WDTCONFIG2=0x0007A120 HOLD_US=500000
+# REG WDTWPROTECT=0x00000000 LOCKED=1
+# REG CHECK=OK
+# WDT FEED 1
+  ...                       (100 ms arayla 50 kez, toplam 5 s)
+# WDT FEED 50
+# WDT HANG t_us=5012345
+  ... (~500 ms sonra TG0 MWDT sistem reset'i ve ROM açılış metni) ...
+BOOT,0.1.0,TASK_WDT,0x00
+# WDT INIT ESP_OK TIMEOUT_MS=500
+  ...
+```
+
+- `WDTCONFIG0=0xE01F8000`: `WDT_EN=1` (bit 31), `STG0=3` (bit 30:29, sistem reset'i),
+  `CPU_RESET_LENGTH=7` ve `SYS_RESET_LENGTH=7` (3.2 µs), `FLASHBOOT_MOD_EN=0`.
+- `BOOT,0.1.0,TASK_WDT,0x00`: TG0 MWDT sistem reset'i (`RESET_REASON_CORE_MWDT0`) ESP-IDF'te
+  `ESP_RST_TASK_WDT` olarak raporlanır (`sysinfo_reset_name()` → `TASK_WDT`).
+- HANG'den sonra program sürekli aynı 5 s besleme + ~500 ms reset döngüsünü tekrarlar.
+
+**Bitti kriteri:** `# REG CHECK=OK`, 5 s boyunca 50 beslemede (`# WDT FEED 1..50`) reset olmadan
+çalışıyor; `# WDT HANG` satırından ~500 ms sonra reset oluyor ve yeni `BOOT` satırında reset sebebi
+`TASK_WDT` görünüyor. Monitör çıktısı `docs/test_records/YYYY-MM-DD_wdt_test.txt`'ye yazılır.
 
 ### 5.10 `stream`: kartta deneme
 
