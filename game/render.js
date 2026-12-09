@@ -7,6 +7,7 @@ import {
   SHIELD_RADIUS_PADDING,
   WAVE_BANNER_MS,
 } from './game_logic.js';
+import { drawEffects, drawWall } from './effects.js';
 
 export const SPELL_COLORS = Object.freeze({
   WEB: '#22c55e',  // yesil
@@ -14,25 +15,11 @@ export const SPELL_COLORS = Object.freeze({
   FIRE: '#ef4444', // kirmizi
 });
 
-function drawGrid(ctx, width, height) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
-  ctx.lineWidth = 1;
-  const step = 60;
-
-  ctx.beginPath();
-  for (let x = step; x < width; x += step) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-  }
-  for (let y = step; y < height; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-  }
-  ctx.stroke();
-
+function drawCenterMark(ctx, width, height) {
   // Ekran merkezi referans isareti
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  ctx.save();
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(width / 2 - 8, height / 2);
   ctx.lineTo(width / 2 + 8, height / 2);
@@ -261,62 +248,6 @@ function drawPlayer(ctx, player, aim) {
   ctx.restore();
 }
 
-function drawEffects(ctx, effects) {
-  for (const fx of effects) {
-    const color = SPELL_COLORS[fx.gesture] ?? '#f8fafc';
-
-    ctx.save();
-    if (fx.flightMs > 0 && fx.ageMs < fx.flightMs) {
-      const t = fx.ageMs / fx.flightMs;
-      const curX = fx.startX + (fx.targetX - fx.startX) * t;
-      const curY = fx.startY + (fx.targetY - fx.startY) * t;
-      const tailT = Math.max(0, t - 0.25);
-      const tailX = fx.startX + (fx.targetX - fx.startX) * tailT;
-      const tailY = fx.startY + (fx.targetY - fx.startY) * tailT;
-
-      ctx.strokeStyle = color;
-      ctx.lineWidth = fx.hit ? 5 : 3;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = fx.hit ? 0.85 : 0.45;
-      ctx.beginPath();
-      ctx.moveTo(tailX, tailY);
-      ctx.lineTo(curX, curY);
-      ctx.stroke();
-
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(curX, curY, fx.hit ? 7 : 5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(curX, curY, 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      const burstT = Math.min(1, (fx.ageMs - fx.flightMs) / Math.max(1, fx.burstMs));
-      const baseR = fx.kind === 'shield' ? 24 : 10;
-      const expandR = fx.hit ? 34 : 18;
-      const radius = baseR + burstT * expandR;
-
-      ctx.strokeStyle = color;
-      ctx.lineWidth = (fx.hit ? 3.5 : 2) * (1 - burstT * 0.7);
-      ctx.globalAlpha = (fx.hit ? 1 : 0.55) * (1 - burstT);
-      ctx.beginPath();
-      ctx.arc(fx.targetX, fx.targetY, radius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      if (fx.kind === 'spell') {
-        ctx.fillStyle = color;
-        ctx.font = 'bold 12px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(fx.gesture, fx.targetX, fx.targetY - radius - 4);
-      }
-    }
-    ctx.restore();
-  }
-}
-
 function drawCrosshair(ctx, aim) {
   ctx.save();
   ctx.translate(aim.x, aim.y);
@@ -490,7 +421,8 @@ export function renderScene(ctx, state) {
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, state.width, state.height);
 
-  drawGrid(ctx, state.width, state.height);
+  drawWall(ctx, state.width, state.height);
+  drawCenterMark(ctx, state.width, state.height);
   drawEnemies(ctx, state.enemies);
   drawProjectiles(ctx, state.projectiles);
   drawEffects(ctx, state.effects);

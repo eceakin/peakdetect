@@ -3,6 +3,7 @@
 import { createAimMapper } from './aim_map.js';
 import { createGame, update } from './game_logic.js';
 import { createInputHub, attachMouseKeyboard } from './input.js';
+import { resetEffects, tickEffects } from './effects.js';
 import { renderScene } from './render.js';
 import {
   buildReplaySchedule,
@@ -228,6 +229,7 @@ inputHub.subscribe((ev) => {
     if (state.gameOver) {
       latestAim = { x: state.width / 2, y: state.height / 2 };
       pendingEvents.push({ type: 'restart', seed: Date.now() >>> 0 });
+      resetEffects();
       updateLastEventText('Oyun yeniden başlatıldı (Enter)');
     }
   }
@@ -241,6 +243,7 @@ function step(nowMs) {
 
   const events = pendingEvents.splice(0, pendingEvents.length);
   update(state, dtMs, events);
+  tickEffects(dtMs);
   renderScene(ctx, state);
   requestAnimationFrame(step);
 }
