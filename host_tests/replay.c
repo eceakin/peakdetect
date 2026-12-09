@@ -19,9 +19,11 @@ static const char *COL_NAMES[C_COUNT] = {"ax", "ay", "az", "gx", "gy", "gz", "fl
 
 void replay_default_opts(replay_opts_t *o)
 {
+    memset(o, 0, sizeof *o);
     o->sens = SENS_MED;
     calib_set_default(&o->calib);
     o->all_windows = false;
+    o->th_mask = 0;
 }
 
 const char *replay_reason_name(reject_reason_t r)
@@ -73,6 +75,103 @@ static bool parse_long(const char *s, long lo, long hi, long *out)
     return true;
 }
 
+static bool set_threshold_field(const char *name, size_t nlen, int32_t val, replay_opts_t *o)
+{
+    if (nlen == 10 && memcmp(name, "trigger_mg", 10) == 0) {
+        o->th_over.trigger_mg = val;
+        o->th_mask |= REPLAY_TH_TRIGGER_MG;
+    } else if (nlen == 9 && memcmp(name, "trigger_w", 9) == 0) {
+        o->th_over.trigger_w = val;
+        o->th_mask |= REPLAY_TH_TRIGGER_W;
+    } else if (nlen == 9 && memcmp(name, "web_w_min", 9) == 0) {
+        o->th_over.web_w_min = val;
+        o->th_mask |= REPLAY_TH_WEB_W_MIN;
+    } else if (nlen == 9 && memcmp(name, "web_a_max", 9) == 0) {
+        o->th_over.web_a_max = val;
+        o->th_mask |= REPLAY_TH_WEB_A_MAX;
+    } else if (nlen == 9 && memcmp(name, "ice_a_min", 9) == 0) {
+        o->th_over.ice_a_min = val;
+        o->th_mask |= REPLAY_TH_ICE_A_MIN;
+    } else if (nlen == 10 && memcmp(name, "fire_a_min", 10) == 0) {
+        o->th_over.fire_a_min = val;
+        o->th_mask |= REPLAY_TH_FIRE_A_MIN;
+    } else if (nlen == 13 && memcmp(name, "dominance_x10", 13) == 0) {
+        o->th_over.dominance_x10 = val;
+        o->th_mask |= REPLAY_TH_DOMINANCE_X10;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool replay_parse_thresholds(const char *spec, replay_opts_t *o)
+{
+    if (spec == NULL || spec[0] == '\0' || o == NULL) {
+        return false;
+    }
+    /* Geçici kopya üzerinde ayrıştır: hata olursa o değişmesin */
+    replay_opts_t tmp = *o;
+    const char *p = spec;
+    while (*p != '\0') {
+        const char *comma = strchr(p, ',');
+        const char *end = comma ? comma : p + strlen(p);
+        const char *eq = memchr(p, '=', (size_t)(end - p));
+        if (eq == NULL || eq == p || eq + 1 == end) {
+            return false;
+        }
+        size_t vlen = (size_t)(end - (eq + 1));
+        if (vlen >= 32) {
+            return false;
+        }
+        char vbuf[32];
+        memcpy(vbuf, eq + 1, vlen);
+        vbuf[vlen] = '\0';
+        long val = 0;
+        /* Üst sınır 1 000 000: gesture_detector.c'de val * 100 int32_t taşması yapmaz */
+        if (!parse_long(vbuf, 0, 1000000, &val)) {
+            return false;
+        }
+        if (!set_threshold_field(p, (size_t)(eq - p), (int32_t)val, &tmp)) {
+            return false;
+        }
+        if (comma == NULL) {
+            break;
+        }
+        p = comma + 1;
+        if (*p == '\0') {
+            return false; /* sonda boş virgül */
+        }
+    }
+    o->th_mask = tmp.th_mask;
+    o->th_over = tmp.th_over;
+    return true;
+}
+
+static void apply_threshold_overrides(thresholds_t *th, const replay_opts_t *o)
+{
+    if (o->th_mask & REPLAY_TH_TRIGGER_MG) {
+        th->trigger_mg = o->th_over.trigger_mg;
+    }
+    if (o->th_mask & REPLAY_TH_TRIGGER_W) {
+        th->trigger_w = o->th_over.trigger_w;
+    }
+    if (o->th_mask & REPLAY_TH_WEB_W_MIN) {
+        th->web_w_min = o->th_over.web_w_min;
+    }
+    if (o->th_mask & REPLAY_TH_WEB_A_MAX) {
+        th->web_a_max = o->th_over.web_a_max;
+    }
+    if (o->th_mask & REPLAY_TH_ICE_A_MIN) {
+        th->ice_a_min = o->th_over.ice_a_min;
+    }
+    if (o->th_mask & REPLAY_TH_FIRE_A_MIN) {
+        th->fire_a_min = o->th_over.fire_a_min;
+    }
+    if (o->th_mask & REPLAY_TH_DOMINANCE_X10) {
+        th->dominance_x10 = o->th_over.dominance_x10;
+    }
+}
+
 int replay_run(FILE *in, FILE *out, const replay_opts_t *o, replay_stats_t *st)
 {
     char line[LINE_MAX_LEN];
@@ -103,6 +202,10 @@ int replay_run(FILE *in, FILE *out, const replay_opts_t *o, replay_stats_t *st)
     /* --- zinciri hazırla --- */
     thresholds_t th;
     sensitivity_apply(o->sens, &th);
+    /* --th geçersiz kılmaları --sens sonrası doğrudan uygulanır (ölçeklenmez) */
+    if (o->th_mask != 0) {
+        apply_threshold_overrides(&th, o);
+    }
     detector_init(&th);
     gravity_reset();
 

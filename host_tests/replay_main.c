@@ -2,7 +2,13 @@
  * replay - komut satırı programı
  *
  * Kullanım:
- *   replay <girdi.csv> [--sens LOW|MED|HIGH] [--all] [--bias bx,by,bz] [-o cikti.csv]
+ *   replay <girdi.csv> [--sens LOW|MED|HIGH] [--all] [--bias bx,by,bz]
+ *          [--th ad=deger[,ad=deger...]] [-o cikti.csv]
+ *
+ * --th alan adları: trigger_mg, trigger_w, web_w_min, web_a_max, ice_a_min,
+ *   fire_a_min, dominance_x10.
+ *   --sens ölçeklemesi geçersiz kılınan alanlara uygulanmaz; verilen değer
+ *   sensitivity_apply() sonrası doğrudan eşik olarak kullanılır.
  *
  * Örnekler (PowerShell, depo kökünden):
  *   .\build_host\replay.exe build_host\demo.csv
@@ -20,7 +26,7 @@
 static void usage(void)
 {
     fprintf(stderr, "kullanim: replay <girdi.csv> [--sens LOW|MED|HIGH] [--all] "
-                    "[--bias bx,by,bz] [-o cikti.csv]\n");
+                    "[--bias bx,by,bz] [--th ad=deger[,...]] [-o cikti.csv]\n");
 }
 
 int main(int argc, char **argv)
@@ -53,6 +59,12 @@ int main(int argc, char **argv)
             o.calib.gyro_bias[0] = (int16_t)bx;
             o.calib.gyro_bias[1] = (int16_t)by;
             o.calib.gyro_bias[2] = (int16_t)bz;
+        } else if (strcmp(argv[i], "--th") == 0 && i + 1 < argc) {
+            if (!replay_parse_thresholds(argv[++i], &o)) {
+                fprintf(stderr, "replay: gecersiz --th: %s\n", argv[i]);
+                usage();
+                return 2;
+            }
         } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             out_path = argv[++i];
         } else if (argv[i][0] != '-' && in_path == NULL) {

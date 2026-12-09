@@ -72,3 +72,8 @@ add_test(NAME cli_replay COMMAND replay demo.csv)
 set_tests_properties(cli_replay PROPERTIES
     DEPENDS cli_gen_signals
     PASS_REGULAR_EXPRESSION "1[0-9][0-9][0-9],WEB.*3[0-9][0-9][0-9],ICE.*5[0-9][0-9][0-9],FIRE")
+add_test(NAME cli_replay_th COMMAND replay demo.csv --th fire_a_min=9000)
+set_tests_properties(cli_replay_th PROPERTIES
+    DEPENDS cli_gen_signals
+    PASS_REGULAR_EXPRESSION "1[0-9][0-9][0-9],WEB.*3[0-9][0-9][0-9],ICE.*FIRE: 0"
+    FAIL_REGULAR_EXPRESSION ",FIRE,")

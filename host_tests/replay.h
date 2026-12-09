@@ -26,10 +26,30 @@
 
 #include "pd_types.h"
 
+/* --th geçersiz kılma bit maskesi (thresholds_t alanları) */
+enum {
+    REPLAY_TH_TRIGGER_MG    = 1u << 0,
+    REPLAY_TH_TRIGGER_W     = 1u << 1,
+    REPLAY_TH_WEB_W_MIN     = 1u << 2,
+    REPLAY_TH_WEB_A_MAX     = 1u << 3,
+    REPLAY_TH_ICE_A_MIN     = 1u << 4,
+    REPLAY_TH_FIRE_A_MIN    = 1u << 5,
+    REPLAY_TH_DOMINANCE_X10 = 1u << 6,
+};
+
 typedef struct {
     sensitivity_t sens;
-    calib_t calib;    /* ham kayıtlar bias'sız gelir; gerekirse CAL satırındaki değerler */
-    bool all_windows; /* --all */
+    calib_t calib;        /* ham kayıtlar bias'sız gelir; gerekirse CAL satırındaki değerler */
+    bool all_windows;     /* --all */
+    /*
+     * Eşik geçersiz kılma (--th):
+     *   Karar: --sens ölçeklemesi geçersiz kılınan alanlara UYGULANMAZ.
+     *   Önce sensitivity_apply(sens, &th) çalışır, sonra th_mask'ta 1 olan alanlar
+     *   th_over'daki tam değerle değiştirilir. Böylece --th ile verilen sayı
+     *   deneyde birebir o değer olarak test edilir; diğer alanlar --sens'i korur.
+     */
+    unsigned th_mask;
+    thresholds_t th_over;
 } replay_opts_t;
 
 typedef struct {
@@ -41,6 +61,13 @@ typedef struct {
 } replay_stats_t;
 
 void replay_default_opts(replay_opts_t *o);
+
+/*
+ * "ad=değer[,ad=değer...]" dizgisini ayrıştırır; o->th_mask ve o->th_over'ı günceller.
+ * Geçerli adlar: trigger_mg, trigger_w, web_w_min, web_a_max, ice_a_min, fire_a_min,
+ * dominance_x10. Bilinmeyen ad, bozuk biçim ya da negatif/taşan değerde false döner.
+ */
+bool replay_parse_thresholds(const char *spec, replay_opts_t *o);
 
 /* 0: tamam, -1: başlık okunamadı ya da gerekli sütun yok */
 int replay_run(FILE *in, FILE *out, const replay_opts_t *o, replay_stats_t *st);
