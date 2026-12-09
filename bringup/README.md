@@ -124,7 +124,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.3 | `uart_boot` | EN tuşunda yeni `BOOT,...` satırı, reset sebebi doğru | **Bitti** (2026-12-08): EN = POWERON, `r` = SW, ESP-IDF log satırı yok; kanıt `docs/test_records/2026-12-08_uart_boot.txt` |
 | 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | **Bitti** (2026-12-08): 17 turun hepsinde `FOUND 0x68`, `TOTAL=1 ERR=0`, `CHECK=OK`; kanıt `docs/test_records/2026-12-08_i2c_scan.txt` |
 | 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | **Bitti** (2026-12-08): WHO_AM_I = 0x68 (beklenen 0x70 değil; `PD_WHO_AM_I_EXPECTED` 0x68 yapıldı), düz az ort 4089, ters −4242; D2 pitch doğrudan, yaw çıkarımla doğrulandı (doğrudan kontrol M3'te); kanıt `docs/test_records/2026-12-08_imu_raw.txt` |
-| 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Kod hazır, kart testi bekliyor (görev `2026-12-09_bringup-tick_reg`) |
+| 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Bitti (5 × 10 s, hepsi CHECK=OK; `docs/test_records/2026-12-09_tick_reg.txt`) |
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | Başlanmadı |
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | Başlanmadı |
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | Başlanmadı |

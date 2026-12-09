@@ -1,0 +1,118 @@
+PeakDetect - Test kaydı: Adım 5.6 bring-up, tick_reg
+====================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Dal        : bringup/tick_reg
+Görev      : docs/gorevler/2026-12-09_bringup-tick_reg.md
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), port COM9
+ESP-IDF    : v5.5.6 (C:\esp\v5.5.6\esp-idf), esp-idf-monitor 1.11.0
+Ayar       : CONFIG_FREERTOS_HZ=1000, log NONE
+
+Bitti kriteri (yol haritası 5.6 + görev planı)
+----------------------------------------------
+10 saniyede tam 2000 bildirim (2000 ± 1), 0 kaçan, 0 zaman aşımı;
+iki bildirim arası en kısa >= 4800 µs, en uzun <= 5200 µs. Açılışta REG CHECK=OK.
+GPIO23'te 100 Hz kare dalga isteğe bağlı (mantık analizörü yok, ölçülmedi).
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg -p COM9 flash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg -p COM9 monitor
+
+Sonuç özeti
+-----------
+- Register dökümü: T0CONFIG=0xE00A0C00 (EN/INC/AR/LVL/ALARM_EN=1, DIV=80),
+  ALARM=0x00001388 (5000), INT_ENA=0x5 (T0 + esp_timer LACT biti), TG0 saati zaten açık
+  (WAS_ON=1)                                                     -> REG CHECK=OK
+- 50 saniye, 5 özet: her biri N=2000, T_US=10000000, MISS=0, TO=0  -> TICK CHECK=OK ×5
+- Saniyelik: her saniye N=200, MIN=MAX=5000 µs (esp_timer çözünürlüğünde sıfır jitter)
+- GPIO23 kare dalga: ölçülmedi (mantık analizörü yok)
+- Not: esp_timer aynı 40 MHz kristalden saydığı için 5000 µs aralığı mutlak frekansın değil,
+  zamanlayıcı yapılandırmasının ve kaçan kesme olmadığının kanıtıdır.
+
+SONUÇ: GEÇTİ
+
+Ham çıktı (monitör, ortam satırları kısaltıldı)
+-----------------------------------------------
+--- esp-idf-monitor 1.11.0 on \\.\COM9 115200
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+entry 0x40080574
+
+BOOT,0.1.0,POWERON,0x00
+# TB INIT ESP_OK
+# TB CFG DIV=80 ALARM_US=5000 HZ=200 CORE=1 TICK_HZ=1000
+# REG TG0_CLK=1 WAS_ON=1 PERIP_CLK_EN=0xF900E007
+# REG T0CONFIG=0xE00A0C00 DIV=80
+# REG EN=1 INC=1 AR=1 LVL=1 ALARM_EN=1
+# REG T0ALARMLO=0x00001388 (5000) T0ALARMHI=0x00000000
+# REG INT_ENA=0x00000005 T0=1
+# REG CHECK=OK
+# TICK 1 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 2 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 3 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 4 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 5 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 6 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 7 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 8 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 9 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 10 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK SUM N=2000 T_US=10000000 MISS=0 TO=0
+# TICK CHECK=OK MIN=5000 MAX=5000
+# TICK 11 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 12 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 13 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 14 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 15 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 16 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 17 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 18 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 19 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 20 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK SUM N=2000 T_US=10000000 MISS=0 TO=0
+# TICK CHECK=OK MIN=5000 MAX=5000
+# TICK 21 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 22 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 23 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 24 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 25 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 26 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 27 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 28 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 29 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 30 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK SUM N=2000 T_US=10000000 MISS=0 TO=0
+# TICK CHECK=OK MIN=5000 MAX=5000
+# TICK 31 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 32 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 33 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 34 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 35 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 36 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 37 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 38 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 39 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 40 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK SUM N=2000 T_US=10000000 MISS=0 TO=0
+# TICK CHECK=OK MIN=5000 MAX=5000
+# TICK 41 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 42 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 43 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 44 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 45 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 46 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 47 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 48 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 49 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK 50 N=200 MIN=5000 MAX=5000 MISS=0
+# TICK SUM N=2000 T_US=10000000 MISS=0 TO=0
+# TICK CHECK=OK MIN=5000 MAX=5000

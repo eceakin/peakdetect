@@ -1,6 +1,6 @@
 # Görev: bringup/tick_reg (yol haritası 5.6) – register seviyesinde timebase sürücüsü
 
-**Durum:** BİTTİ (kart testi bekliyor) · **Seviye:** HIZLI · **Dal:** `bringup/tick_reg` · **Açılış:** 2026-12-09 · **Uygulayıcı:** firmware-dev
+**Durum:** BİTTİ · **Seviye:** HIZLI · **Dal:** `bringup/tick_reg` · **Açılış:** 2026-12-09 · **Uygulayıcı:** firmware-dev
 
 ## 1. İstek
 
@@ -212,6 +212,6 @@ kapandığı için N ∈ {2000, 2001}; 1999 ancak bir aralık ≥ 5 ms gecikirse
   `idf.ps1 build` → Project build complete; `ctest --test-dir build_host` → 12/12 geçti.
   Python araçları değişmedi (reviewer ayrıca çalıştırdı: 51 OK).
 - İnceleme: tur 1, 0 KRİTİK, 0 ÖNEMLİ, 2 KÜÇÜK (bölüm 8'e not).
-- Kart testi: bekliyor (kullanıcı); çıktı `docs/test_records/2026-12-09_tick_reg.txt`'ye kaydedilecek.
+- Kart testi (2026-12-09, COM9): REG CHECK=OK; 5 özet × N=2000, T_US=10000000, MISS=0, TO=0, MIN=MAX=5000 µs → GEÇTİ. Kayıt: `docs/test_records/2026-12-09_tick_reg.txt`.
 - Özet: TG0 T0 tamamen register seviyesinde, kaynak `esp_intr_alloc` ile; ISR IRAM'de; TG0'daki esp_timer/TWDT
   ile yalnızca INT_ENA (kilitli RMW) ve INT_CLR (W1C) paylaşılıyor.
