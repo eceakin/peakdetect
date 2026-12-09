@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PeakDetect – Ekran Oyunu</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #020617;
+      color: #e2e8f0;
+    }
+    .status-bar {
+      width: 960px;
+      max-width: 95vw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      box-sizing: border-box;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .status-bar strong {
+      color: #f8fafc;
+    }
+    .status-event {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #cbd5e1;
+    }
+    canvas {
+      display: block;
+      max-width: 95vw;
+      height: auto;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      cursor: crosshair;
+      background: #0f172a;
+    }
+    .hint {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .hint .web { color: #22c55e; }
+    .hint .ice { color: #38bdf8; }
+    .hint .fire { color: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="status-bar">
+    <div>Giriş: <strong id="status-source">Fare/klavye</strong></div>
+    <div class="status-event">Son olay: <span id="status-event">—</span></div>
+  </div>
+
+  <canvas id="game-canvas" width="960" height="600"></canvas>
+
+  <div class="hint">
+    Fare: nişan ·
+    <span class="web">1: WEB</span> ·
+    <span class="ice">2: ICE</span> ·
+    <span class="fire">3: FIRE</span> ·
+    Space: ortala
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
