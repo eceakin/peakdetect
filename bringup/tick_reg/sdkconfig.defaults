@@ -1,0 +1,11 @@
+# tick_reg ayarları. Üretilen sdkconfig commit'lenmez; ayarlar yalnızca bu dosyada durur.
+# ESP32-WROOM-32: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# 5.3 uart_boot ile aynı: bootloader ve uygulama log'u kapalı, porta yalnızca uart_link yazar.
+# Bu bring-up'ın "# REG/# TB/# TICK ..." satırları protokol dışıdır (bringup/README.md, 5.6 istisnası).
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+
+# 5.5'ten itibaren bring-up'larda FreeRTOS tick 1000 Hz, ana firmware ile aynı (S1, imu_raw).
+CONFIG_FREERTOS_HZ=1000

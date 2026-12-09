@@ -81,6 +81,9 @@ bringup/<ad>/
   (kullanıcı isteği, görev `2026-12-08_bringup-imu_raw`). Biçimlendirme yalnızca
   `bringup/imu_raw/main/main.c`'dedir; `mpu6500` sürücüsü yazdırma yapmaz. `BOOT` satırı
   protokoldeki gibidir (`imu_id` gerçek WHO_AM_I). 5.5 monitörle doğrulanır.
+- **5.6 `tick_reg` istisnası:** aynı kural, `# TB`, `# REG`, `# TICK` satırları (görev
+  `2026-12-09_bringup-tick_reg`). Biçimlendirme yalnızca `bringup/tick_reg/main/main.c`'dedir;
+  `timebase` sürücüsü yazdırma yapmaz. 5.6 monitörle (ve GPIO23'te mantık analizörüyle) doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -121,7 +124,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.3 | `uart_boot` | EN tuşunda yeni `BOOT,...` satırı, reset sebebi doğru | **Bitti** (2026-12-08): EN = POWERON, `r` = SW, ESP-IDF log satırı yok; kanıt `docs/test_records/2026-12-08_uart_boot.txt` |
 | 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | **Bitti** (2026-12-08): 17 turun hepsinde `FOUND 0x68`, `TOTAL=1 ERR=0`, `CHECK=OK`; kanıt `docs/test_records/2026-12-08_i2c_scan.txt` |
 | 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | **Bitti** (2026-12-08): WHO_AM_I = 0x68 (beklenen 0x70 değil; `PD_WHO_AM_I_EXPECTED` 0x68 yapıldı), düz az ort 4089, ters −4242; D2 pitch doğrudan, yaw çıkarımla doğrulandı (doğrudan kontrol M3'te); kanıt `docs/test_records/2026-12-08_imu_raw.txt` |
-| 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Başlanmadı |
+| 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Kod hazır, kart testi bekliyor (görev `2026-12-09_bringup-tick_reg`) |
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | Başlanmadı |
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | Başlanmadı |
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | Başlanmadı |
@@ -306,6 +309,59 @@ Adımlar:
 değerleri değişiyor; D2'de sağa dönüş → yaw +, parmak uçları yukarı → pitch + ve ax +.
 Bir işaret ters çıkarsa `PD_AIM_*_SIGN` değişikliği ekip onayıyla yapılır. Monitör çıktısı ve
 gözlem `docs/test_records/2026-12-08_imu_raw.txt`'ye yazılır.
+
+### 5.6 `tick_reg`: kartta deneme
+
+`timebase` sürücüsü (`drivers/timebase.c`): TG0 Timer 0 register seviyesinde (gptimer API'si yok),
+DIVIDER = 80 (1 MHz), alarm = 5000 sayım (5 ms), AUTORELOAD; kesme kaynağı `esp_intr_alloc` ile
+bağlanır, ISR IRAM'de: INT_CLR, ALARM_EN yeniden set, GPIO23 değişimi, görev bildirimi. Ölçüm görevi
+çekirdek 1'de, öncelik 20.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; sayılar örnektir):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# TB INIT ESP_OK
+# TB CFG DIV=80 ALARM_US=5000 HZ=200 CORE=1 TICK_HZ=1000
+# REG TG0_CLK=1 WAS_ON=1 PERIP_CLK_EN=0x........
+# REG T0CONFIG=0xE00A0C00 DIV=80
+# REG EN=1 INC=1 AR=1 LVL=1 ALARM_EN=1
+# REG T0ALARMLO=0x00001388 (5000) T0ALARMHI=0x00000000
+# REG INT_ENA=0x0000000. T0=1
+# REG CHECK=OK
+# TICK 1 N=200 MIN=4985 MAX=5015 MISS=0
+  ...                       (her ~1 s bir satır; N 200 ya da 201)
+# TICK 10 N=200 ...
+# TICK SUM N=2000 T_US=10000005 MISS=0 TO=0
+# TICK CHECK=OK MIN=4980 MAX=5020
+```
+
+- `T0CONFIG=0xE00A0C00`: EN, INCREASE, AUTORELOAD (bit 31..29), DIVIDER = 80 (`80 << 13`),
+  LEVEL_INT_EN (bit 11), ALARM_EN (bit 10).
+- `INT_ENA`: bit 0 (T0) 1 olmalı; bit 3 (LACT, esp_timer) de 1 görünür, bu normaldir.
+- `WAS_ON=1`: TG0 saati esp_timer tarafından açılışta açılmıştır (beklenen). 0 ise sürücü açmıştır.
+- Pencereler esp_timer ile ölçülür ve bir bildirimde kapanır; N = 2000 ya da 2001 olabilir
+  (kabul 2000 ± 1). `T_US` ≈ 10 000 000.
+- `MISS` > 0: görev bir tiki zamanında alamadı (ulTaskNotifyTake > 1 döndü). `TO` > 0: 20 ms
+  (`PD_LOOP_TIMEOUT_MS`) içinde hiç tik gelmedi.
+- Mantık analizörü / osiloskop varsa GPIO23: 100 Hz kare dalga (her kenar 5 ms).
+
+**Bitti kriteri:** `# REG CHECK=OK`; her `# TICK SUM` satırında N = 2000 ± 1, MISS = 0, TO = 0 ve
+`# TICK CHECK=OK` (en kısa aralık ≥ 4800 µs, en uzun ≤ 5200 µs); en az 3 özet (30 s) art arda OK.
+Monitör çıktısı `docs/test_records/YYYY-MM-DD_tick_reg.txt`'ye yazılır.
 
 ## Kanıt
 

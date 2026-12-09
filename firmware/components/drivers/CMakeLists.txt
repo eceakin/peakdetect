@@ -7,7 +7,10 @@
 # adresleri ve GPIO_PIN_MUX_REG; led register seviyesindedir, esp_driver_gpio istenmez);
 # esp_driver_i2c: i2c_bus (driver/i2c_master.h). Genel başlık i2c_bus.h ESP-IDF I2C başlığını
 # içermez (ileri bildirim), bu yüzden PRIV_REQUIRES yeterli. mpu6500 yalnızca i2c_bus'ı kullanır.
+# timebase: register seviyesinde (soc), kesme bağlama esp_intr_alloc (esp_hw_support, ortak bileşen);
+# genel başlığı FreeRTOS TaskHandle_t'yi içerir (freertos ortak bileşen), ek REQUIRES gerekmez.
 idf_component_register(SRCS "drivers.c" "uart_link.c" "sysinfo.c" "led.c" "i2c_bus.c" "mpu6500.c"
+                            "timebase.c"
                        INCLUDE_DIRS "include"
                        REQUIRES core
                        PRIV_REQUIRES esp_driver_uart esp_driver_i2c esp_system soc)
