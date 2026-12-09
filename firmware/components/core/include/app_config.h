@@ -14,6 +14,7 @@
 /* ---------------- Sürüm ---------------- */
 #define PD_FW_VERSION "0.1.0"
 #define PD_SETTINGS_VERSION 1 /* settings_t düzeni değişirse artırın */
+#define PD_SETTINGS_BLOB_LEN 16 /* byte: ver(1) + sens(1) + gyro_bias(6) + accel_scale(6) + crc16(2) */
 
 /* ---------------- Zaman tabanı ---------------- */
 #define PD_TICK_MS 5
@@ -206,6 +207,13 @@
 #define PD_SAMPLING_TASK_CORE 1                                  /* çekirdek, APP CPU (öneri Bölüm 8/10) */
 #define PD_SAMPLING_TASK_PRIO_OFFSET 5                           /* configMAX_PRIORITIES - 5 = 20 (esp_timer=22 ve IPC altında en yüksek uygulama önceliği) */
 #define PD_BOOT_IMU_ID_NONE (-1)                                 /* line_boot: < 0 ise "NONE" yazar */
+
+/* ---------------- NVS ayar saklama (svc_settings) ---------------- */
+#define PD_NVS_NAMESPACE "pd"           /* NVS ad alanı */
+#define PD_NVS_KEY_SETTINGS "settings"  /* tek blob anahtarı (PD_SETTINGS_BLOB_LEN byte) */
+#define PD_SETTINGS_TASK_STACK 3072     /* byte, NVS yazma görevi yığın boyutu */
+#define PD_SETTINGS_TASK_PRIO 2         /* düşük öncelik (sampling_task çekirdek 1'de 20) */
+#define PD_SETTINGS_TASK_CORE 0         /* çekirdek 0 (PRO CPU), örnekleme yolundan yalıtılmış */
 
 #if (PD_STAT_PERIOD_MS % PD_TICK_MS) || (PD_I2C_RECOVER_MIN_MS % PD_TICK_MS)
 #error "app_config.h: PD_STAT_PERIOD_MS ve PD_I2C_RECOVER_MIN_MS 5 ms'nin katı olmalı"

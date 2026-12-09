@@ -100,6 +100,9 @@ bringup/<ad>/
   `bringup/svc_demo/main/main.c`'dedir; `svc_button`, `svc_feedback` ve `svc_report` yazdırma
   yapmaz (`BOOT` satırı `svc_report` ile protokol biçiminde gider). Monitör, göz ve kulakla
   doğrulanır.
+- **6.3 `nvs_test` istisnası:** aynı kural, `# NVS ...` satırları. Biçimlendirme yalnızca
+  `bringup/nvs_test/main/main.c`'dedir; `svc_settings` yazdırma yapmaz (`BOOT` satırı `svc_report`
+  ile protokol biçiminde gider). Monitörle doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -146,6 +149,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | **Bitti** (2026-12-09): `REG CHECK=OK`, 50 besleme (5 s) sorunsuz, HANG'den ~500 ms sonra `TG0WDT_SYS_RESET` ve yeni `BOOT,...,TASK_WDT`; kanıt `docs/test_records/2026-12-09_wdt_test.txt` |
 | 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | **Bitti** (2026-12-09): 23 938 çerçeve, 0 checksum, kayıp %0.067 (15'i EN reseti, gerçek 1), düz az ort 4093; kanıt `docs/test_records/2026-12-09_stream.txt` |
 | 6.1/6.2 | `svc_demo` | 50 kısa basışta 50 SHORT, 10 uzun basışta 10 LONG; 11 desen sırayla doğru | **Bitti** (2026-12-09): `SHORT=50` (105 kenar, 5 zıplama elendi), `LONG=10`, `HELD_AT_BOOT` doğrulandı; 11 desen sırayla göz/kulak doğru; kanıt `docs/test_records/2026-12-09_svc_demo.txt` |
+| 6.3 | `nvs_test` | Yaz-oku eşit; bozuk CRC/yanlış sürüm → varsayılan; sens=7 → MED + calib korunur; sonda temiz kayıt | **Bitti** (2026-12-10): 5/5 adım OK (`# NVS CHECK=OK`); ana firmware'de `CFG,HIGH` 10 güç kesmede korundu, kilitlenme yok; kanıt `docs/test_records/2026-12-10_settings_store.txt` |
 
 Ayrıntılı kriterler: `docs/yol-haritasi.md` Adım 5.
 
