@@ -1,0 +1,87 @@
+PeakDetect - Test kaydı: Adım 7 ilk uçtan uca sürüm (4.1b)
+==========================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), MPU-6050 (I2C GPIO21/22, 0x68),
+             LED'ler GPIO25/26/27/2, buzzer GPIO18, buton GPIO4 -> GND, port COM9
+ESP-IDF    : v5.5.6
+Firmware   : 0.1.0 (ana firmware 4.1b: app_mode + sampling_task + açılışta otomatik kalibrasyon)
+
+Bitti kriteri (yol haritası Adım 7)
+-----------------------------------
+- Açılış -> otomatik kalibrasyon -> RUN akışı sorunsuz çalışıyor.
+- Üç hareketten en az biri ara sıra doğru tanınıyor (eşikler henüz tahmin).
+- Modlar ve butonlar çalışıyor: kısa basış -> CFG + bip; uzun basış -> kalibrasyon + CAL.
+- Hata zinciri: SDA kablosu çekilince hata LED'i + ERR satırı; kablo geri takılınca toparlanma.
+- Protokol bütünlüğü: event_check.py ile 0 bozuk satır; STAT 1 Hz; RUN modunda AIM akışı.
+- Kapsam notu (2.6'ya kalanlar): LOG modu (butona basılı açılışta ikili çerçeve), NVS ayar
+  saklama (settings_store) ve tam fault_monitor (takılı sensör vb.) bu sürümde yok; 2.6'da
+  eklenecek. Powerbank ile PC'siz kontrol bu kapsamdan sonra yapılır.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+python tools/event_check.py --port COM9 --seconds 90 --quiet
+
+Adım 7 bitti kriterlerine göre değerlendirme
+--------------------------------------------
+1. Açılışta otomatik kalibrasyon: GEÇTİ
+   - 5 denemede 5/5 OK.
+   - Kalibrasyon sırasında kart elle oynatıldığında CAL,FAIL üretti ve ardından yine RUN
+     moduna geçti (tasarlandığı gibi).
+   - 90 s kayıtta BOOT=1, CAL=4 (açılış + uzun basış kalibrasyonları).
+
+2. Kısa basış -> CFG + bip: GEÇTİ
+   - 3/3 kısa basışta CFG satırı geldi ve hassasiyet değişim bipi duyuldu (CFG=3).
+
+3. Uzun basış -> kalibrasyon + CAL: GEÇTİ
+   - Uzun basışta kalibrasyon tetiklendi ve CAL satırı üretildi.
+
+4. Hareketler -> EVT + LED/ses: KISMİ / KRİTER SAĞLANDI (eşikler Adım 8'de ayarlanacak)
+   - Toplam EVT=9: WEB=4, ICE=5, FIRE=0.
+   - WEB ve ICE hareketleri algılandı, karşılık gelen LED ve ses tepkileri çalıştı.
+   - Adım 7 kriteri ("üç hareketten en az biri ara sıra doğru tanınıyor") sağlandı.
+   - FIRE=0 gözlemi: ileri itme hareketinde hiçbir şekilde aksiyon alınmadı. Eşikler şu an
+     başlangıç tahmini (FIRE kuralı: a_pos[X] >= 1500 mg ve a_pos[X] > 1.5 * |a_z|);
+     ileri itmede sensör +X yönü/eksen hizalaması ve eşik değerleri Adım 8'de gerçek
+     kayıtlarla incelenip ayarlanacak.
+
+5. Hata zinciri (SDA kablosu çekme): GEÇTİ
+   - Çalışırken SDA çekildiğinde ERR,I2C satırı (ERR=1) ve sarı hata LED'i görüldü.
+   - Kablo geri takılınca sistem toparlandı ve normal çalışmaya döndü.
+
+6. Protokol bütünlüğü, AIM ve STAT hızları: GEÇTİ
+   - Bozuk satır: 0.
+   - Atlanan satır: 9 (ESP32 ROM açılış satırları).
+   - AIM: 4152 satır, 89.99 s aralıkta ortalama 46.1 Hz. RUN modunda hedef 50 Hz'dir;
+     ortalamanın 46.1 Hz olması kalibrasyon ve FAULT sürelerinde AIM gönderilmemesinden
+     kaynaklanır (beklenen davranış). Aralıklar: yaw [-357, 214], pitch [-76, 199] (0.1°).
+   - STAT: 90 s içinde 90 satır -> tam 1 Hz.
+
+7. 2.6'ya kalanlar (bu sürüm kapsamı dışı):
+   - LOG modu (buton basılı açılışta ham ikili çerçeve akışı).
+   - NVS ile ayar kalıcılığı (settings_store).
+   - Tam fault_monitor kapsamı.
+
+Bitti kriteri sağlandı: EVET (4.1b kapsamındaki tüm Adım 7 maddeleri geçti; LOG modu, NVS
+                        ve tam fault_monitor 2.6'da tamamlanacak).
+SONUÇ: GEÇTİ (4.1b kapsamı)
+
+Ham çıktı (event_check.py)
+--------------------------
+PS C:\esp\peakdetect> python tools/event_check.py --port COM9 --seconds 90 --quiet
+satir turleri : AIM=4152, BOOT=1, CAL=4, CFG=3, ERR=1, EVT=9, STAT=90
+hareketler    : WEB=4, ICE=5, FIRE=0
+bozuk satir   : 0
+atlanan satir : 9
+aim yaw       : min=-357, max=214 (0.1 derece)
+aim pitch     : min=-76, max=199 (0.1 derece)
+aim hizi      : 46.1 Hz (4152 satir, ilk-son AIM arasi 89.99 s)
+SONUC         : TAMAM
+
+Gözlem
+------
+- Genel çalışma: "her şey yolundaydı fakat ileri itince hiçbi şekilde aksiyon almadı".
+- FIRE için not: Eşikler tahmin aşamasındadır ve Adım 8'de gerçek veriyle ayarlanacaktır;
+  ayrıca FIRE kuralı yalnızca +X yönündeki doğrusal ivmeye (a_pos[X]) ve |a_z| baskınlığına
+  baktığından, Adım 8 kayıtlarında sensör X ekseni yönü de doğrulanacaktır.
