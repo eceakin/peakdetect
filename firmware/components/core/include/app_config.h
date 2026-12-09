@@ -75,7 +75,7 @@
 #define PD_SENS_DEFAULT 1 /* SENS_MED */
 
 /* ---------------- Sensör ve haberleşme ---------------- */
-#define PD_WHO_AM_I_EXPECTED 0x70 /* bring-up'ta (Adım 5.5) okunan değerle güncellenir */
+#define PD_WHO_AM_I_EXPECTED 0x68 /* Adım 5.5'te okunan değer (MPU-6500 0x70 verirdi; modül 6050 uyumlu ya da klon olabilir; kanıt docs/test_records/2026-12-08_imu_raw.txt) */
 #define PD_I2C_FREQ_HZ 400000
 #define PD_I2C_TIMEOUT_MS 2
 #define PD_I2C_RETRIES 3

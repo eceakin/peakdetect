@@ -77,6 +77,10 @@ bringup/<ad>/
   (kullanıcı kararı, görev `2026-12-08_bringup-i2c_scan`). Biçimlendirme yalnızca
   `bringup/i2c_scan/main/main.c`'dedir; `i2c_bus` sürücüsü yazdırma yapmaz. 5.4 de monitörle
   doğrulanır.
+- **5.5 `imu_raw` istisnası:** aynı kural, `# IMU`, `# RAW`, `# SI`, `# D2` satırları
+  (kullanıcı isteği, görev `2026-12-08_bringup-imu_raw`). Biçimlendirme yalnızca
+  `bringup/imu_raw/main/main.c`'dedir; `mpu6500` sürücüsü yazdırma yapmaz. `BOOT` satırı
+  protokoldeki gibidir (`imu_id` gerçek WHO_AM_I). 5.5 monitörle doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -116,7 +120,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.2 | `led_reg` | Dört LED sırayla; ENABLE register'ında 2, 25, 26, 27. bitler 1 | **Bitti** (2026-12-08): yeşil → mavi → kırmızı → sarı, `GPIO_ENABLE=0x0E000F84`, `CHECK=OK`, EN sonrası normal açılış; kanıt `docs/test_records/2026-12-08_led_reg.txt` |
 | 5.3 | `uart_boot` | EN tuşunda yeni `BOOT,...` satırı, reset sebebi doğru | **Bitti** (2026-12-08): EN = POWERON, `r` = SW, ESP-IDF log satırı yok; kanıt `docs/test_records/2026-12-08_uart_boot.txt` |
 | 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | **Bitti** (2026-12-08): 17 turun hepsinde `FOUND 0x68`, `TOTAL=1 ERR=0`, `CHECK=OK`; kanıt `docs/test_records/2026-12-08_i2c_scan.txt` |
-| 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | Başlanmadı |
+| 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | **Bitti** (2026-12-08): WHO_AM_I = 0x68 (beklenen 0x70 değil; `PD_WHO_AM_I_EXPECTED` 0x68 yapıldı), düz az ort 4089, ters −4242; D2 pitch doğrudan, yaw çıkarımla doğrulandı (doğrudan kontrol M3'te); kanıt `docs/test_records/2026-12-08_imu_raw.txt` |
 | 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Başlanmadı |
 | 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | Başlanmadı |
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | Başlanmadı |
@@ -239,6 +243,67 @@ BOOT,0.1.0,POWERON,0x00
 
 **Bitti kriteri:** her taramada yalnızca `# I2C FOUND 0x68`, `# I2C TOTAL=1 ERR=0`, `# I2C CHECK=OK`.
 Monitör çıktısı `docs/test_records/2026-12-08_i2c_scan.txt`'ye yazılır.
+
+### 5.5 `imu_raw`: kartta deneme
+
+`mpu6500` sürücüsü (`drivers/mpu6500.c`): öneri Bölüm 14 ayarları (yazılır, geri okunup doğrulanır),
+0x3B'den 14 byte'lık tek burst. 5.5'ten itibaren bring-up'larda FreeRTOS tick **1000 Hz**'dir
+(S1, `sdkconfig.defaults`). Satırlar `# IMU`/`# RAW`/`# SI`/`# D2` önekli, protokol dışıdır
+(5.2/5.4 ile aynı istisna; biçimlendirme yalnızca `bringup/imu_raw/main/main.c`'de). Monitörle
+doğrulanır.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\imu_raw build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\imu_raw -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\imu_raw -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; kart masada düz, MPU yazılı yüzü yukarı):
+
+```
+BOOT,0.1.0,POWERON,0x70
+# IMU CFG ADDR=0x68 HZ=400000 TIMEOUT_MS=3 TICK_HZ=1000
+# IMU INIT ESP_OK
+# IMU WHO_AM_I=0x70 EXPECTED=0x70
+# RAW 1 a=-30,52,4110 g=12,-8,5
+# SI a=-7,12,1003 w=1,-1,0 sat=0
+# D2 yaw=0 pitch=1 ax=-7
+# RAW 2 ...                 (10 Hz, her örnek üç satır)
+```
+
+- Alanlar: `# RAW` ham LSB (a: 4096 LSB = 1 g, g: 65.5 LSB = 1 °/s); `# SI` `imu_convert` çıktısı
+  (a: mg, w: 0.1 °/s; kalibrasyon yok, bias 0); `# D2 yaw` = −w_z × `PD_AIM_YAW_SIGN`,
+  `pitch` = −w_y × `PD_AIM_PITCH_SIGN` (0.1 °/s, `aim_tracker` ile aynı yön), `ax` = a_x (mg).
+- Duran kartta jiroskop tam 0 olmaz (bias, birkaç yüz LSB'ye kadar normal; kalibrasyon sonra gelir).
+- `WHO_AM_I` 0x70'ten farklıysa (ör. 0x71 MPU-9250, 0x68 MPU-6050) değeri kaydedin;
+  `PD_WHO_AM_I_EXPECTED` değişikliği ekip onayıyla yapılır.
+- `BOOT,...,NONE` ve `# IMU WHO_AM_I=NONE ...`: cihaz okunamadı (kablolar; 5.4'e dönün).
+  `# IMU INIT` hatalıysa program 1 s'de bir yeniden dener. `ESP_ERR_INVALID_RESPONSE`: bir ayar
+  register'ı geri okumada farklı çıktı. Okuma hatasında `# IMU READ ERR=<toplam> <ad>`.
+
+Adımlar:
+
+1. **Düz:** kart masada, MPU yüzü yukarı: `# RAW` a_z ≈ 4096 (`# SI` a_z ≈ 1000 mg), a_x, a_y ≈ 0.
+2. **Ters:** kartı ters çevirin: a_z ≈ −4096 (≈ −1000 mg).
+3. **Döndürme:** kartı elle çevirin: `g=` değerleri belirgin değişiyor, durunca ~0'a dönüyor.
+4. **D2 (yön işaretleri):** sensör elin sırtında, **X ekseni parmaklara doğru, Z yukarı**
+   (modül üzerindeki eksen işaretine bakın). Her hareketi birkaç kez, yavaş ve belirgin yapın:
+   - **Sağa dönüş** (yukarıdan bakınca saat yönünde, bilek/kol dikey eksende): `# D2 yaw` **+**.
+   - **Parmak uçlarını yukarı kaldırma** (bilekten yukarı bükme): `# D2 pitch` hareket sırasında
+     **+**; el yukarı eğik dururken `ax` **+** (≈ +1000 mg'a doğru).
+   - Ters yönler (sola dönüş, parmak uçları aşağı) işaretleri tersine çevirmeli.
+
+**Bitti kriteri:** `WHO_AM_I` kaydedildi; düzken a_z ≈ 4096, ters ≈ −4096; elle çevirince jiroskop
+değerleri değişiyor; D2'de sağa dönüş → yaw +, parmak uçları yukarı → pitch + ve ax +.
+Bir işaret ters çıkarsa `PD_AIM_*_SIGN` değişikliği ekip onayıyla yapılır. Monitör çıktısı ve
+gözlem `docs/test_records/2026-12-08_imu_raw.txt`'ye yazılır.
 
 ## Kanıt
 
