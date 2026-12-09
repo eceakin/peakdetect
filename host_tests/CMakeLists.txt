@@ -56,6 +56,7 @@ pd_add_test(test_event_reporter)
 pd_add_test(test_button_handler)
 pd_add_test(test_feedback_player)
 pd_add_test(test_app_mode)
+pd_add_test(test_fault_monitor)
 pd_add_test(test_raw_logger)
 pd_add_test(test_settings_codec)
 
@@ -75,5 +76,6 @@ set_tests_properties(cli_replay PROPERTIES
 add_test(NAME cli_replay_th COMMAND replay demo.csv --th fire_a_min=9000)
 set_tests_properties(cli_replay_th PROPERTIES
     DEPENDS cli_gen_signals
-    PASS_REGULAR_EXPRESSION "1[0-9][0-9][0-9],WEB.*3[0-9][0-9][0-9],ICE.*FIRE: 0"
+    # stdout (olaylar) ve stderr (özet) sırası platforma göre değişir: iki sıra da kabul
+    PASS_REGULAR_EXPRESSION "1[0-9][0-9][0-9],WEB.*3[0-9][0-9][0-9],ICE.*FIRE: 0|FIRE: 0.*1[0-9][0-9][0-9],WEB.*3[0-9][0-9][0-9],ICE"
     FAIL_REGULAR_EXPRESSION ",FIRE,")

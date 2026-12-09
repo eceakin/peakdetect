@@ -62,8 +62,10 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - LOG modu (`raw_logger`) eklendi: butona basılı açılış → ikili çerçeve akışı, buton işareti bit 2.
 - settings_store (NVS): hassasiyet ve uzun basış kalibrasyonu kalıcı; yazma ayrı görevde.
 - analyze.py (dagilim / esik / dogrula) ve replay --th eklendi.
-- Sıradaki işler: kartlı iş 5.9 `wdt_test`.
-  Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
+- fault_monitor (2.6): hata zinciri core'da karar veriyor – 3 hata → veri yolu kurtarması, +3 → FAULT (ERR + sarı LED),
+  1 s aynı örnek → STUCK, döngü aşımı → ERR,OVERRUN; FAULT'ta 250 ms'de bir kurtarma + yeniden kurulum + WHO_AM_I,
+  RUN'dan girilen FAULT 5 s sürerse watchdog reset'i; açılışta sensör yoksa da denemeler sürer.
+- Sıradaki işler: Adım 8 kayıt günü (bileklik), eşik ayarı (M4); demo derlemesi; 14 sistem testi kaydı ve rapor.
 - Bu bölümü her kilometre taşında güncelleyin.
 
 ## Depo yapısı

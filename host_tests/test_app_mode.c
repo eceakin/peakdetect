@@ -35,8 +35,7 @@ static void test_boot_ignores_unrelated_inputs(void)
     in.cal_done = true;
     in.cal_ok = true;
     in.btn = BTN_LONG;
-    in.i2c_err_streak = PD_I2C_RETRIES;
-    in.sensor_ok = true;
+    in.fault_active = true;
     TEST_ASSERT_EQUAL_INT(MODE_BOOT, app_mode_next(MODE_BOOT, &in));
 }
 
@@ -67,8 +66,7 @@ static void test_selftest_ignores_unrelated_before_check(void)
     in.boot_done = true;
     in.cal_done = true;
     in.btn = BTN_HELD_AT_BOOT;
-    in.i2c_err_streak = PD_I2C_RETRIES;
-    in.sensor_ok = true;
+    in.fault_active = true;
     TEST_ASSERT_EQUAL_INT(MODE_SELFTEST, app_mode_next(MODE_SELFTEST, &in));
 }
 
@@ -99,8 +97,6 @@ static void test_calibrate_ignores_button_and_unrelated(void)
 
     in.btn = BTN_HELD_AT_BOOT;
     TEST_ASSERT_EQUAL_INT(MODE_CALIBRATE, app_mode_next(MODE_CALIBRATE, &in));
-
-    in.i2c_err_streak = PD_I2C_RETRIES - 1;
     TEST_ASSERT_EQUAL_INT(MODE_CALIBRATE, app_mode_next(MODE_CALIBRATE, &in));
 }
 
@@ -108,7 +104,7 @@ static void test_calibrate_ignores_button_and_unrelated(void)
 static void test_calibrate_i2c_fault(void)
 {
     app_mode_input_t in = empty_input();
-    in.i2c_err_streak = PD_I2C_RETRIES;
+    in.fault_active = true;
     TEST_ASSERT_EQUAL_INT(MODE_FAULT, app_mode_next(MODE_CALIBRATE, &in));
 }
 
@@ -133,18 +129,17 @@ static void test_run_button_transitions(void)
 static void test_run_sensor_fault(void)
 {
     app_mode_input_t in = empty_input();
-    in.i2c_err_streak = PD_I2C_RETRIES - 1;
     TEST_ASSERT_EQUAL_INT(MODE_RUN, app_mode_next(MODE_RUN, &in));
 
-    in.i2c_err_streak = PD_I2C_RETRIES;
+    in.fault_active = true;
     TEST_ASSERT_EQUAL_INT(MODE_FAULT, app_mode_next(MODE_RUN, &in));
 
-    in.i2c_err_streak = PD_I2C_RETRIES + 5;
+    in.fault_active = true;
     in.btn = BTN_LONG;
     TEST_ASSERT_EQUAL_INT(MODE_FAULT, app_mode_next(MODE_RUN, &in));
 }
 
-/* FAULT -> RUN: sensör tekrar başarılı okuyunca; diğer girdiler modu değiştirmez */
+/* FAULT -> RUN: fault_monitor toparlandı deyince; diğer girdiler modu değiştirmez */
 static void test_fault_recovery_and_stay(void)
 {
     app_mode_input_t in = empty_input();
@@ -152,9 +147,10 @@ static void test_fault_recovery_and_stay(void)
     in.cal_done = true;
     in.cal_ok = true;
     in.boot_done = true;
+    in.fault_active = true;
     TEST_ASSERT_EQUAL_INT(MODE_FAULT, app_mode_next(MODE_FAULT, &in));
 
-    in.sensor_ok = true;
+    in.fault_active = false;
     TEST_ASSERT_EQUAL_INT(MODE_RUN, app_mode_next(MODE_FAULT, &in));
 }
 
@@ -203,7 +199,6 @@ static void test_invalid_inputs_keep_mode(void)
     in.who_am_i_checked = true;
     in.who_am_i_ok = true;
     in.cal_done = true;
-    in.sensor_ok = true;
     in.btn = BTN_LONG;
 
     TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_LOG, &in));
@@ -259,15 +254,13 @@ static void test_calibrate_log_disabled_falls_back_to_run(void)
 static void test_log_sticky_and_no_fault_on_sensor_error(void)
 {
     app_mode_input_t in = empty_input();
-    in.i2c_err_streak = PD_I2C_RETRIES + 10;
+    in.fault_active = true;
     in.btn = BTN_LONG;
-    in.sensor_ok = false;
     TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_LOG, &in));
 
     in = empty_input();
     in.btn = BTN_SHORT;
     in.cal_done = true;
-    in.sensor_ok = true;
     TEST_ASSERT_EQUAL_INT(MODE_LOG, app_mode_next(MODE_LOG, &in));
 }
 
@@ -296,7 +289,7 @@ static void test_full_log_lifecycle(void)
     TEST_ASSERT_EQUAL_INT(MODE_LOG, m);
 
     in = empty_input();
-    in.i2c_err_streak = PD_I2C_RETRIES;
+    in.fault_active = true;
     in.btn = BTN_LONG;
     m = app_mode_next(m, &in);
     TEST_ASSERT_EQUAL_INT(MODE_LOG, m);

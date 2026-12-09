@@ -5,7 +5,6 @@
 
 #include <stddef.h>
 
-#include "app_config.h"
 
 sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
 {
@@ -27,7 +26,7 @@ sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
         return MODE_SELFTEST;
 
     case MODE_CALIBRATE:
-        if (in->i2c_err_streak >= (uint8_t)PD_I2C_RETRIES) {
+        if (in->fault_active) {
             return MODE_FAULT;
         }
         if (in->cal_done) {
@@ -42,7 +41,7 @@ sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
         return MODE_CALIBRATE;
 
     case MODE_RUN:
-        if (in->i2c_err_streak >= (uint8_t)PD_I2C_RETRIES) {
+        if (in->fault_active) {
             return MODE_FAULT;
         }
         if (in->btn == BTN_LONG) {
@@ -53,7 +52,7 @@ sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
         return MODE_RUN;
 
     case MODE_FAULT:
-        if (in->sensor_ok) {
+        if (!in->fault_active) {
             return MODE_RUN;
         }
         return MODE_FAULT;
