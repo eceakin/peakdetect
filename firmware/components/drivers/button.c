@@ -79,8 +79,10 @@ static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static button_edge_t s_ring[PD_BUTTON_EDGE_BUF_LEN]; /* DRAM (.bss), IRAM ISR'den yazılır */
 static uint32_t s_head;      /* sıradaki yazma yeri (ISR) */
 static uint32_t s_used;      /* tampondaki kayıt sayısı */
-static uint32_t s_edges;     /* toplam kenar */
+static uint32_t s_edges;     /* toplam kenar (yalnızca record_edges = true iken artar) */
 static uint32_t s_dropped;   /* tampon dolu, kaydedilemeyen kenar */
+static bool s_edge_flag;     /* ISR'in kaldırdığı "kenar oldu" bayrağı */
+static bool s_record_edges;  /* true = bring-up kenar kaydı açık; false = ürün kipi (yalnızca bayrak) */
 static intr_handle_t s_intr; /* NULL ise init yapılmadı */
 static int s_core = -1;      /* kesmenin bağlandığı çekirdek */
 
@@ -89,8 +91,9 @@ static inline uint32_t int_ena_for_core(int core)
     return (core == 0) ? BTN_INT_ENA_PRO_CPU : BTN_INT_ENA_APP_CPU;
 }
 
-/* Seviye kesmesi (GPIO kaynağı). Yalnızca: kendi status bitini temizle, sayaç++, tampona zaman ve
- * seviye. Bit önce temizlenir: işlem sırasında gelen yeni kenar bayrağı yeniden kurar, kaybolmaz. */
+/* Seviye kesmesi (GPIO kaynağı). Status biti önce temizlenir: işlem sırasında gelen yeni kenar
+ * bayrağı yeniden kurar, kaybolmaz. Ürün kipinde (s_record_edges == false) yalnızca s_edge_flag
+ * kaldırılır (5.7 D4 kararı). */
 static void IRAM_ATTR button_isr(void *arg)
 {
     (void)arg;
@@ -99,10 +102,18 @@ static void IRAM_ATTR button_isr(void *arg)
     }
     REG_WRITE(GPIO_STATUS_W1TC_REG, BTN_BIT);
 
+    if (!s_record_edges) {
+        portENTER_CRITICAL_ISR(&s_lock);
+        s_edge_flag = true;
+        portEXIT_CRITICAL_ISR(&s_lock);
+        return;
+    }
+
     const int64_t t_us = esp_timer_get_time(); /* IRAM'de (CONFIG_ESP_TIMER_IN_IRAM) */
     const uint8_t level = (uint8_t)((REG_READ(GPIO_IN_REG) >> BTN_PIN) & 1u);
 
     portENTER_CRITICAL_ISR(&s_lock);
+    s_edge_flag = true;
     s_edges++;
     if (s_used < (uint32_t)PD_BUTTON_EDGE_BUF_LEN) {
         s_ring[s_head].t_us = t_us;
@@ -115,7 +126,7 @@ static void IRAM_ATTR button_isr(void *arg)
     portEXIT_CRITICAL_ISR(&s_lock);
 }
 
-esp_err_t button_init(void)
+esp_err_t button_init(bool record_edges)
 {
     if (s_intr != NULL) {
         return ESP_ERR_INVALID_STATE;
@@ -137,8 +148,10 @@ esp_err_t button_init(void)
     REG_SET_BIT(mux, FUN_IE);
     PIN_FUNC_SELECT(mux, PIN_FUNC_GPIO);
 
-    /* 4) Sayaçlar ve tampon */
+    /* 4) Kip, bayrak, sayaçlar ve tampon (kesme açılmadan önce) */
     portENTER_CRITICAL(&s_lock);
+    s_record_edges = record_edges;
+    s_edge_flag = false;
     s_head = 0;
     s_used = 0;
     s_edges = 0;
@@ -169,6 +182,15 @@ bool button_is_pressed(void)
 {
     const uint32_t level = (REG_READ(GPIO_IN_REG) >> BTN_PIN) & 1u;
     return level == (uint32_t)PD_BUTTON_PRESSED_LEVEL;
+}
+
+bool button_take_edge_flag(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    const bool had_edge = s_edge_flag;
+    s_edge_flag = false;
+    portEXIT_CRITICAL(&s_lock);
+    return had_edge;
 }
 
 uint32_t button_edge_count(void)

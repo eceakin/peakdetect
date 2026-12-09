@@ -12,9 +12,12 @@
  * Kesme: GPIO_PIN4_REG.INT_TYPE = 3 (her iki kenar). Kaynak (ETS_GPIO_INTR_SOURCE) esp_intr_alloc
  * ile button_init()'i çağıran görevin çekirdeğine bağlanır; INT_ENA da o çekirdeğin bitidir.
  * button_init() bir çekirdeğe sabitlenmiş görevden çağrılmalıdır (öneri: APP CPU, çekirdek 1).
- * ISR IRAM'dedir ve yalnızca: GPIO4'ün status bitini temizler, kenar sayacını artırır, halka
- * tampona esp_timer_get_time() ve pin seviyesini yazar. Debounce burada yapılmaz (ürün debounce'u
- * PD_DEBOUNCE_SAMPLES ile servis/core tarafında).
+ * ISR IRAM'dedir:
+ *   - Ürün kipi (record_edges = false, 5.7 D4 kararı): yalnızca GPIO4'ün status bitini temizler
+ *     ve "kenar oldu" bayrağını kaldırır (zaman damgası ya da halka tampon kullanılmaz).
+ *   - Bring-up kipi (record_edges = true): ek olarak kenar sayacını artırır, halka tampona
+ *     esp_timer_get_time() ve pin seviyesini yazar.
+ * Debounce burada yapılmaz (ürün debounce'u PD_DEBOUNCE_SAMPLES ile core/button_handler'da).
  *
  * Tampon tek üreten (ISR) / tek tüketen (button_read_edges'i çağıran tek görev) halkadır; iki taraf
  * aynı spinlock ile korunur. Tampon doluysa yeni kenar yazılmaz, atılan sayacı artar (kenar
@@ -52,12 +55,18 @@ typedef struct {
  * GPIO_PIN4.INT_ENA = 0; GPIO_ENABLE_W1TC (çıkış kapalı); RTCIO TOUCH_PAD0: MUX_SEL = 0 (dijital),
  * RDE = 0, RUE = 1; IO_MUX: FUN_PU = FUN_PD = 0, FUN_IE = 1, MCU_SEL = PIN_FUNC_GPIO;
  * esp_intr_alloc(ETS_GPIO_INTR_SOURCE, ESP_INTR_FLAG_IRAM); INT_TYPE = 3; status bit 4 temizlenir;
- * INT_ENA = çağıranın çekirdeği. Sayaçlar ve tampon sıfırlanır.
+ * INT_ENA = çağıranın çekirdeği. Bayrak, sayaçlar ve tampon sıfırlanır.
+ * record_edges: false = ürün kipi (ISR yalnızca kenar bayrağı kaldırır, D4);
+ *               true  = bring-up kipi (sayaç ve kenar zaman damgası halka tamponu etkin).
  * Hata: ikinci çağrı -> ESP_ERR_INVALID_STATE; esp_intr_alloc hatası aynen döner. */
-esp_err_t button_init(void);
+esp_err_t button_init(bool record_edges);
 
-/* Pin şu an basılı seviyede mi (GPIO_IN okuması; debounce yok) */
+/* Pin şu an basılı seviyede mi (GPIO_IN okuması; aktif-düşük çevirme burada yapılır, debounce yok) */
 bool button_is_pressed(void);
+
+/* ISR'in kaldırdığı "kenar oldu" bayrağını kritik bölge içinde okur, temizler ve önceki değerini
+ * döndürür (true = son çağrıdan beri en az bir kenar geldi). Hem ürün hem bring-up kipinde çalışır. */
+bool button_take_edge_flag(void);
 
 /* Açılıştan (init'ten) beri ISR'in gördüğü kenar sayısı (tampon dolsa da artar) */
 uint32_t button_edge_count(void);

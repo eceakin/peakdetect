@@ -193,7 +193,7 @@ static void button_task(void *arg)
 {
     (void)arg;
 
-    const esp_err_t err = button_init();
+    const esp_err_t err = button_init(true);
     emit("# BTN INIT %s\n", esp_err_to_name(err));
     if (err != ESP_OK) {
         for (;;) {

@@ -1,0 +1,136 @@
+PeakDetect - Test kaydı: Adım 6.1/6.2 bring-up, svc_demo
+========================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), LED'ler GPIO25/26/27/2, buzzer GPIO18, buton GPIO4 -> GND, port COM9
+ESP-IDF    : v5.5.6
+Ayar       : CONFIG_FREERTOS_HZ=1000, log NONE
+
+Bitti kriteri (yol haritası 6.1, 6.2)
+-------------------------------------
+- 6.1 (button_handler / svc_button): 50 kısa basışta tam SHORT=50 (çift algılama/kaçırma yok),
+  10 uzun basışta tam LONG=10 (bırakınca ek SHORT yok), açılışta basılı tutunca HELD_AT_BOOT
+  (ardından LONG/SHORT yok).
+- 6.2 (feedback_player / svc_feedback): 11 desenin tamamı (WEB, ICE, FIRE, SENS_LOW, SENS_MED,
+  SENS_HIGH, CAL_START, CAL_OK, CAL_FAIL, BOOT, FAULT) sırayla çalınır, LED renkleri ve tonlar
+  gözle/kulakla doğru gelir.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\svc_demo -p COM9 flash monitor
+
+Sonuç özeti
+-----------
+- Açılış: BOOT,0.1.0,POWERON,0x00 ve # SVC READY HZ=200 BTN_PIN=4 CORE=1 TICK_HZ=1000 geldi.
+- 6.1 Kısa basış (50 kez):
+  - # BTN SHORT 1..50 eksiksiz; 50. basışta # BTN SUM TOTAL=50 SHORT=50 LONG=0 EDGES=105.
+  - 50 kısa basışta 105 kenar okunmuş (beklenen ideal 100 kenara göre 5 fazla zıplama kenarı:
+    11-20 arasında +2, 21-30 arasında +3), ancak 30 ms debounce sayesinde çift algılama veya
+    kaçırma olmadı -> SHORT=50.
+- 6.1 Uzun basış (10 kez):
+  - # BTN LONG 1..10 eksiksiz; 10. uzun basışta # BTN SUM TOTAL=60 SHORT=50 LONG=10 EDGES=124.
+  - Bırakmalarda ek SHORT üretilmedi. 10. özetin EDGES=124 olması (105 + 19), 10. uzun basışın
+    henüz bırakılmadan 1 s dolduğu anda tetiklendiğini doğruluyor.
+  - Ardından # BTN LONG 11 (EN ile reset öncesi basılı tutma).
+- 6.1 Açılışta basılı (HELD_AT_BOOT):
+  - Buton basılıyken EN ile reset (rst:0x1 POWERON_RESET) sonrası BOOT,0.1.0,POWERON,0x00,
+    # SVC READY ... ve # BTN HELD_AT_BOOT geldi; sonrasında LONG ya da SHORT üretilmedi.
+- 6.2 Desen sırası (11 desen):
+  - WEB -> ICE -> FIRE -> SENS_LOW -> SENS_MED -> SENS_HIGH -> CAL_START -> CAL_OK -> CAL_FAIL
+    -> BOOT -> FAULT sırası tam ve eksiksiz; 12. basışta tekrar WEB'e döndü (50 kısa basışta
+    4 tam tur + 6 desen).
+  - Göz ve kulak gözlemi: "her şey doğruydu".
+
+Bitti kriteri sağlandı: EVET (6.1: SHORT=50, LONG=10, HELD_AT_BOOT; 6.2: 11 desen sırayla doğru).
+SONUÇ: GEÇTİ
+
+Ham çıktı (monitör)
+-------------------
+BOOT,0.1.0,POWERON,0x00
+# SVC READY HZ=200 BTN_PIN=4 CORE=1 TICK_HZ=1000
+# BTN SHORT 1 PAT=WEB
+# BTN SHORT 2 PAT=ICE
+# BTN SHORT 3 PAT=FIRE
+# BTN SHORT 4 PAT=SENS_LOW
+# BTN SHORT 5 PAT=SENS_MED
+# BTN SHORT 6 PAT=SENS_HIGH
+# BTN SHORT 7 PAT=CAL_START
+# BTN SHORT 8 PAT=CAL_OK
+# BTN SHORT 9 PAT=CAL_FAIL
+# BTN SHORT 10 PAT=BOOT
+# BTN SUM TOTAL=10 SHORT=10 LONG=0 EDGES=20
+# BTN SHORT 11 PAT=FAULT
+# BTN SHORT 12 PAT=WEB
+# BTN SHORT 13 PAT=ICE
+# BTN SHORT 14 PAT=FIRE
+# BTN SHORT 15 PAT=SENS_LOW
+# BTN SHORT 16 PAT=SENS_MED
+# BTN SHORT 17 PAT=SENS_HIGH
+# BTN SHORT 18 PAT=CAL_START
+# BTN SHORT 19 PAT=CAL_OK
+# BTN SHORT 20 PAT=CAL_FAIL
+# BTN SUM TOTAL=20 SHORT=20 LONG=0 EDGES=42
+# BTN SHORT 21 PAT=BOOT
+# BTN SHORT 22 PAT=FAULT
+# BTN SHORT 23 PAT=WEB
+# BTN SHORT 24 PAT=ICE
+# BTN SHORT 25 PAT=FIRE
+# BTN SHORT 26 PAT=SENS_LOW
+# BTN SHORT 27 PAT=SENS_MED
+# BTN SHORT 28 PAT=SENS_HIGH
+# BTN SHORT 29 PAT=CAL_START
+# BTN SHORT 30 PAT=CAL_OK
+# BTN SUM TOTAL=30 SHORT=30 LONG=0 EDGES=65
+# BTN SHORT 31 PAT=CAL_FAIL
+# BTN SHORT 32 PAT=BOOT
+# BTN SHORT 33 PAT=FAULT
+# BTN SHORT 34 PAT=WEB
+# BTN SHORT 35 PAT=ICE
+# BTN SHORT 36 PAT=FIRE
+# BTN SHORT 37 PAT=SENS_LOW
+# BTN SHORT 38 PAT=SENS_MED
+# BTN SHORT 39 PAT=SENS_HIGH
+# BTN SHORT 40 PAT=CAL_START
+# BTN SUM TOTAL=40 SHORT=40 LONG=0 EDGES=85
+# BTN SHORT 41 PAT=CAL_OK
+# BTN SHORT 42 PAT=CAL_FAIL
+# BTN SHORT 43 PAT=BOOT
+# BTN SHORT 44 PAT=FAULT
+# BTN SHORT 45 PAT=WEB
+# BTN SHORT 46 PAT=ICE
+# BTN SHORT 47 PAT=FIRE
+# BTN SHORT 48 PAT=SENS_LOW
+# BTN SHORT 49 PAT=SENS_MED
+# BTN SHORT 50 PAT=SENS_HIGH
+# BTN SUM TOTAL=50 SHORT=50 LONG=0 EDGES=105
+# BTN LONG 1
+# BTN LONG 2
+# BTN LONG 3
+# BTN LONG 4
+# BTN LONG 5
+# BTN LONG 6
+# BTN LONG 7
+# BTN LONG 8
+# BTN LONG 9
+# BTN LONG 10
+# BTN SUM TOTAL=60 SHORT=50 LONG=10 EDGES=124
+# BTN LONG 11
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+--- 0x40080400: _invalid_pc_placeholder at C:/esp/v5.5.6/esp-idf/components/xtensa/xtensa_vectors.S:2259
+entry 0x40080574
+--- 0x40080574: call_start_cpu0 at C:/esp/v5.5.6/esp-idf/components/bootloader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,POWERON,0x00
+# SVC READY HZ=200 BTN_PIN=4 CORE=1 TICK_HZ=1000
+# BTN HELD_AT_BOOT
+
+Gözlem: her şey doğruydu.

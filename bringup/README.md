@@ -96,6 +96,10 @@ bringup/<ad>/
   5.8 monitörle ve kulakla doğrulanır.
 - **5.9 `wdt_test` istisnası:** aynı kural, `# WDT`, `# REG` satırları. Biçimlendirme yalnızca
   `bringup/wdt_test/main/main.c`'dedir; `wdt` sürücüsü yazdırma yapmaz. 5.9 monitörle doğrulanır.
+- **6.1/6.2 `svc_demo` istisnası:** aynı kural, `# SVC`, `# BTN` satırları. Biçimlendirme yalnızca
+  `bringup/svc_demo/main/main.c`'dedir; `svc_button`, `svc_feedback` ve `svc_report` yazdırma
+  yapmaz (`BOOT` satırı `svc_report` ile protokol biçiminde gider). Monitör, göz ve kulakla
+  doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -141,6 +145,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | **Bitti** (2026-12-09): `REG CHECK=OK`, 6 ton duyuldu ve giderek tizleşti; PCNT ölçümü 500..2400 Hz hepsi sapma `+0.00%` (`PASS=6/6`); kanıt `docs/test_records/2026-12-09_tones.txt` |
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | **Bitti** (2026-12-09): `REG CHECK=OK`, 50 besleme (5 s) sorunsuz, HANG'den ~500 ms sonra `TG0WDT_SYS_RESET` ve yeni `BOOT,...,TASK_WDT`; kanıt `docs/test_records/2026-12-09_wdt_test.txt` |
 | 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | **Bitti** (2026-12-09): 23 938 çerçeve, 0 checksum, kayıp %0.067 (15'i EN reseti, gerçek 1), düz az ort 4093; kanıt `docs/test_records/2026-12-09_stream.txt` |
+| 6.1/6.2 | `svc_demo` | 50 kısa basışta 50 SHORT, 10 uzun basışta 10 LONG; 11 desen sırayla doğru | **Bitti** (2026-12-09): `SHORT=50` (105 kenar, 5 zıplama elendi), `LONG=10`, `HELD_AT_BOOT` doğrulandı; 11 desen sırayla göz/kulak doğru; kanıt `docs/test_records/2026-12-09_svc_demo.txt` |
 
 Ayrıntılı kriterler: `docs/yol-haritasi.md` Adım 5.
 
@@ -617,6 +622,64 @@ SONUC            : TAMAM
 (`SONUC : TAMAM`); düzken ilk saniyelerde az ≈ 4096. Kanıt
 `docs/test_records/YYYY-MM-DD_stream.txt`'ye **yalnızca rapor metni** olarak yazılır; `.bin` ve
 `.csv` depoya girmez.
+
+### 6.1/6.2 `svc_demo`: kartta deneme
+
+Program: `svc_button` (ürün kipi `button_init(false)` + core `button_handler`), `svc_feedback`
+(`led` + `buzzer` + core `feedback_player`) ve `svc_report` (`uart_link` + core `event_reporter`)
+servislerini `timebase`'in 200 Hz (5 ms) bildirimiyle dönen tek görevde (çekirdek 1, öncelik 20)
+birleştirir.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\svc_demo build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\svc_demo -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\svc_demo -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra; sayılar örnektir):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# SVC READY HZ=200 BTN_PIN=4 CORE=1 TICK_HZ=1000
+# BTN SHORT 1 PAT=WEB
+# BTN SHORT 2 PAT=ICE
+...
+# BTN SHORT 10 PAT=BOOT
+# BTN SUM TOTAL=10 SHORT=10 LONG=0 EDGES=20
+# BTN SHORT 11 PAT=FAULT
+# BTN SHORT 12 PAT=WEB
+...
+# BTN LONG 1
+```
+
+Adımlar:
+
+1. **Açılış (buton bırakılmış):** `BOOT,0.1.0,POWERON,0x00` ve `# SVC READY ...` gelir; açılışta
+   `PAT_BOOT` çalar (yeşil → mavi → kırmızı kısa LED sırası + 1500 Hz kısa bip).
+2. **Desen sırası (ilk 11 kısa basış):** her kısa basışta (< 1 s) sıradaki desen çalar ve
+   `# BTN SHORT <n> PAT=<ad>` yazılır:
+   `WEB` → `ICE` → `FIRE` → `SENS_LOW` → `SENS_MED` → `SENS_HIGH` → `CAL_START` → `CAL_OK` →
+   `CAL_FAIL` → `BOOT` → `FAULT` → 12. basışta tekrar `WEB`.
+   Her birinin LED rengini (yeşil/mavi/kırmızı/sarı) ve ton sırasını gözle/kulakla doğrulayın.
+3. **50 kısa basış testi (6.1):** toplam **50 kısa basış** yapın; her 10 basışta `# BTN SUM ...`
+   özeti gelir. 50. kısa basışta `SHORT=50` olmalı (çift algılama ya da kaçırma yok).
+4. **10 uzun basış testi (6.1):** butonu **10 kez** en az 1 s basılı tutun (1 s dolduğu anda,
+   henüz bırakmadan `PAT_CAL_START` çalar ve `# BTN LONG <n>` yazar; bırakınca ayrıca `SHORT`
+   gelmemeli). 10. uzun basışta `LONG=10` olmalı.
+5. **Açılışta basılı testi (6.1):** butonu basılı tutup **EN** tuşuna basın, kart açılınca
+   `# BTN HELD_AT_BOOT` geldiğini ve basılı tutmaya devam edince `LONG`, bırakınca `SHORT`
+   üretmediğini doğrulayın.
+
+**Bitti kriteri:** 50 kısa basışta tam 50 `SHORT`, 10 uzun basışta tam 10 `LONG`, açılışta basılı
+tutunca `HELD_AT_BOOT`; 11 desenin tamamı sırayla çalınıp kulağa ve LED'lere doğru geliyor.
+Monitör çıktısı ve gözlem `docs/test_records/YYYY-MM-DD_svc_demo.txt`'ye yazılır.
 
 ## Kanıt
 
