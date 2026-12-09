@@ -12,3 +12,4 @@ data/raw/
 
 # Claude Code kişisel ayarları (her bilgisayara özel)
 .claude/settings.local.json
+firmware/build_demo/

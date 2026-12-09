@@ -1,0 +1,5 @@
+# Demo (teslim) derlemesi: sdkconfig.defaults'un ÜSTÜNE uygulanır (tools\demo.ps1).
+# Geliştirme derlemesinden tek farkı: 1 Hz STAT satırı kapalı (port yalnızca oyunun ihtiyacı
+# olan BOOT/CFG/CAL/ERR/EVT/AIM satırlarını taşır). IDF log'ları zaten sdkconfig.defaults'ta kapalı;
+# LOG modu derlemede kalır ama yalnızca butona basılı açılışla etkinleşir (yol haritası Adım 10).
+# CONFIG_PD_STAT_ENABLE is not set
