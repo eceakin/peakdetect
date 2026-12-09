@@ -52,6 +52,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - `calibration` core modülü eklendi (21 test); servis katmanı (NVS, CAL satırı, desen) sonra.
 - `event_reporter` core modülü eklendi (22 test); `sampling_task` bağlantısı sonra.
 - `button_handler` core modülü eklendi (14 test); servis katmanı (GPIO4 ISR bayrağı + 200 Hz seviye örnekleme) sonra.
+- `feedback_player` core modülü eklendi (23 test); servis katmanı (led + buzzer sürücülerine bağlama) sonra.
 - Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.
