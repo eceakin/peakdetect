@@ -410,6 +410,16 @@ kaydı tekrarlayın.
 
 4.  Yeni değerleri sadece sensitivity.c içindeki tabloya yazın.
 
+**Nasıl çalıştırılır (`tools/analyze.py`):** Önce `build_host/replay(.exe)` derlenmiş olmalıdır (`cmake --build build_host`). Kayıt klasöründeki (ör. `data/`) dosyalar `<kisi>_<hareket>_<oturum>.bin` (aynı adda `.bin` yoksa `.csv`) kuralına uymalıdır; `<hareket>` ∈ `web`, `ice`, `fire`, `normal`, `webrot0`, `webrot30`, `webrot60` (`webrot*` kayıtları WEB sayılır, kurala uymayan dosyalar atlanıp listelenir). Ezber tuzağını önlemek için `--holdout 02` (varsayılan) oturumundaki bütün dosyalar eşik ayarından (`esik`) hariç tutulur ve yalnızca doğrulamada (`dogrula`) kullanılır. Üç komut depo kökünden şöyle çalıştırılır:
+
+```powershell
+python tools/analyze.py dagilim data/
+python tools/analyze.py esik data/ --pay 10
+python tools/analyze.py dogrula data/ --th web_w_min=3600,ice_a_min=1300,fire_a_min=1600
+```
+
+Grafikler (`docs/analysis/*.png`), eşik önerisi (`docs/analysis/esik_onerisi.md`) ve doğrulama raporu (`docs/analysis/dogrulama.md`) otomatik üretilir; `.bin` kayıtlarının CSV önbelleği `build/analyze/` altında tutulur. Kayıt sırasında `CAL` satırı varsa bias ondan okunur, istenirse `--bias bx,by,bz` ile elle verilebilir.
+
 **8.4 Doğrulama (kart takmadan)**
 
 analyze.py yeni eşiklerle tüm kayıtları tekrar oynatır ve iki sayı

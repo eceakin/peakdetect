@@ -243,6 +243,76 @@ static void test_sensitivity_option(void)
     TEST_ASSERT_EQUAL_INT32(1, st.rejects[REJECT_NO_RULE]);
 }
 
+/* --th ayrıştırma: geçerli/geçersiz biçimler */
+static void test_parse_thresholds(void)
+{
+    replay_opts_t o;
+    replay_default_opts(&o);
+
+    TEST_ASSERT_TRUE(replay_parse_thresholds(
+        "trigger_mg=900,trigger_w=2600,web_w_min=3600,web_a_max=1400,"
+        "ice_a_min=1300,fire_a_min=1600,dominance_x10=18",
+        &o));
+    TEST_ASSERT_EQUAL_HEX32(REPLAY_TH_TRIGGER_MG | REPLAY_TH_TRIGGER_W | REPLAY_TH_WEB_W_MIN |
+                                REPLAY_TH_WEB_A_MAX | REPLAY_TH_ICE_A_MIN | REPLAY_TH_FIRE_A_MIN |
+                                REPLAY_TH_DOMINANCE_X10,
+                            o.th_mask);
+    TEST_ASSERT_EQUAL_INT32(900, o.th_over.trigger_mg);
+    TEST_ASSERT_EQUAL_INT32(2600, o.th_over.trigger_w);
+    TEST_ASSERT_EQUAL_INT32(3600, o.th_over.web_w_min);
+    TEST_ASSERT_EQUAL_INT32(1400, o.th_over.web_a_max);
+    TEST_ASSERT_EQUAL_INT32(1300, o.th_over.ice_a_min);
+    TEST_ASSERT_EQUAL_INT32(1600, o.th_over.fire_a_min);
+    TEST_ASSERT_EQUAL_INT32(18, o.th_over.dominance_x10);
+
+    /* Geçersiz girdiler o'yu bozmamalı */
+    unsigned prev_mask = o.th_mask;
+    TEST_ASSERT_FALSE(replay_parse_thresholds("", &o));
+    TEST_ASSERT_FALSE(replay_parse_thresholds("bilinmeyen=100", &o));
+    TEST_ASSERT_FALSE(replay_parse_thresholds("fire_a_min=-10", &o));
+    TEST_ASSERT_FALSE(replay_parse_thresholds("fire_a_min=abc", &o));
+    TEST_ASSERT_FALSE(replay_parse_thresholds("fire_a_min=100,", &o));
+    TEST_ASSERT_FALSE(replay_parse_thresholds("fire_a_min", &o));
+    TEST_ASSERT_EQUAL_HEX32(prev_mask, o.th_mask);
+}
+
+/* --th çalışma etkisi ve --sens'in geçersiz kılınan alana uygulanmaması */
+static void test_threshold_override_and_sens_precedence(void)
+{
+    write_demo_csv("replay_demo.csv");
+    replay_opts_t o;
+    replay_default_opts(&o);
+    replay_stats_t st;
+
+    /* fire_a_min'i çok yükselt -> FIRE reddedilir, WEB ve ICE geçmeye devam eder */
+    TEST_ASSERT_TRUE(replay_parse_thresholds("fire_a_min=9000", &o));
+    TEST_ASSERT_EQUAL_INT(0, run_file("replay_demo.csv", "replay_out.csv", &o, &st));
+    TEST_ASSERT_EQUAL_INT32(1, st.events[GESTURE_WEB]);
+    TEST_ASSERT_EQUAL_INT32(1, st.events[GESTURE_ICE]);
+    TEST_ASSERT_EQUAL_INT32(0, st.events[GESTURE_FIRE]);
+
+    /*
+     * --sens LOW + --th fire_a_min=1500:
+     * ~1.75 g'lik FIRE sinyali LOW'da (1950 mg) geçmez; ama --th fire_a_min=1500
+     * doğrudan uygulanıp LOW ile ölçeklenmediği için 1500 mg eşiğiyle geçer.
+     */
+    const int n = SIG_HZ * 3;
+    signals_t s;
+    sig_begin(&s, BUF, n, 10, 41);
+    sig_gesture(&s, SIG_HZ, GESTURE_FIRE, 70);
+    sig_end(&s);
+    FILE *fp = fopen("replay_sens_th.csv", "w");
+    TEST_ASSERT_NOT_NULL(fp);
+    sig_write_csv(BUF, n, NULL, fp);
+    fclose(fp);
+
+    replay_default_opts(&o);
+    o.sens = SENS_LOW;
+    TEST_ASSERT_TRUE(replay_parse_thresholds("fire_a_min=1500", &o));
+    TEST_ASSERT_EQUAL_INT(0, run_file("replay_sens_th.csv", "replay_out.csv", &o, &st));
+    TEST_ASSERT_EQUAL_INT32(1, st.events[GESTURE_FIRE]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -252,5 +322,7 @@ int main(void)
     RUN_TEST(test_missing_column_is_error);
     RUN_TEST(test_bad_lines_skipped_without_time_shift);
     RUN_TEST(test_sensitivity_option);
+    RUN_TEST(test_parse_thresholds);
+    RUN_TEST(test_threshold_override_and_sens_precedence);
     return UNITY_END();
 }
