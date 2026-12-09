@@ -1,6 +1,6 @@
-Test kaydı: 5.5 imu_raw – MPU-6500 sürücüsü ve ham veri (görev docs/gorevler/2026-12-08_bringup-imu_raw.md)
+Test kaydı: 5.5 imu_raw – MPU-6050 etiketli modül (WHO_AM_I 0x68): sürücü ve ham veri (görev docs/gorevler/2026-12-08_bringup-imu_raw.md)
 Tarih: 2026-12-08
-Kart: ESP32-WROOM-32 DevKit, COM9; MPU-6500 SDA = GPIO21, SCL = GPIO22, AD0 = GND
+Kart: ESP32-WROOM-32 DevKit, COM9; MPU-6050 etiketli modül (WHO_AM_I 0x68) SDA = GPIO21, SCL = GPIO22, AD0 = GND
 Yazılım: bringup/imu_raw (FreeRTOS 1000 Hz, I²C 400 kHz, zaman aşımı 3 ms)
 Yapan: Ece Akın
 Yöntem: idf monitor çok hızlı aktığı için ölçüm kullanıcının pyserial betiğiyle yapıldı
@@ -12,6 +12,13 @@ ayar yazılıp geri okunarak doğrulandı (ACCEL_CONFIG2 0x1D dahil). 0x68, MPU-
 değeridir; MPU-6500 0x70 döndürür. Modül etiketiyle uyuşmuyor olabilir (klon ya da farklı çip). Ölçekler
 (±8 g = 4096 LSB/g, ±500 °/s = 65.5 LSB/(°/s)) iki ailede aynı; ölçümler tutarlı.
 Karar (kullanıcı, 2026-12-08): PD_WHO_AM_I_EXPECTED 0x70 -> 0x68 (app_config.h); çip kimliği ekip notu.
+Çip kimliği (kullanıcı, modül üzerindeki yazı): MPU-6050.
+Sensör MPU-6050 (öneride MPU-6500). Ölçek, burst okuma ve 200 Hz ayarları iki çipte aynı. ACCEL_CONFIG2
+(0x1D) 6050'de yok, yazmak etkisiz; ivme filtresi CONFIG DLPF_CFG=2'den geliyor. Rapor ve README'de
+sensör adı düzeltilecek.
+Çipte MPU-6050 yazıyor ve WHO_AM_I 0x68; ancak 6050'de olmayan ACCEL_CONFIG2 (0x1D) yazılıp geri okunabildi.
+Çip 6500 ailesine yakın bir klon ya da yanlış etiketli olabilir. Yazılım açısından fark yok (ölçek, burst,
+200 Hz aynı); raporda 'MPU-6050 olarak etiketli, 0x68 dönen modül' diye anılacak.
 
 SONUÇ
 - Düz: RAW.az ort 4089 (997 mg); 3. çalıştırmada 4062 (991 mg).

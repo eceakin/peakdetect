@@ -246,6 +246,8 @@ Monitör çıktısı `docs/test_records/2026-12-08_i2c_scan.txt`'ye yazılır.
 
 ### 5.5 `imu_raw`: kartta deneme
 
+Sensör: MPU-6050 etiketli modül (WHO_AM_I 0x68).
+
 `mpu6500` sürücüsü (`drivers/mpu6500.c`): öneri Bölüm 14 ayarları (yazılır, geri okunup doğrulanır),
 0x3B'den 14 byte'lık tek burst. 5.5'ten itibaren bring-up'larda FreeRTOS tick **1000 Hz**'dir
 (S1, `sdkconfig.defaults`). Satırlar `# IMU`/`# RAW`/`# SI`/`# D2` önekli, protokol dışıdır

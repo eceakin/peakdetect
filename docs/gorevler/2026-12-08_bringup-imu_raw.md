@@ -141,11 +141,17 @@ yönünü değiştirmiyor.
   `PRIV_REQUIRES` idi). Bağımlılık yönü değişmedi.
 - **MPU-6500 açılışında cihaz sıfırlama/bekleme yok** (firmware-dev): öneri Bölüm 14'teki yazma
   listesine eklenmedi; ayarlar geri okumayla doğrulanıyor.
-- **WHO_AM_I = 0x68 (kart testi):** MPU-6500 0x70 döndürmeli; modül 6050 uyumlu ya da klon olabilir.
-  Kullanıcı kararıyla `app_config.h`'te `PD_WHO_AM_I_EXPECTED` 0x70 → 0x68 (paylaşılan dosyada var olan
-  satır değişti). Altı ayar geri okumayla doğrulandı (ACCEL_CONFIG2 dahil), ölçekler tutarlı. Çip
-  kimliği ekipçe not edilmeli (modül üzerindeki yazı).
-- **D2 yaw** çıkarımla doğrulandı (X, Y, Z eksenleri sağ el kuralına uyuyor); doğrudan kontrol M3'te.
+- **WHO_AM_I = 0x68 (kart testi):** modülün çipinde "MPU-6050" yazıyor. Kullanıcı kararıyla
+  `app_config.h`'te `PD_WHO_AM_I_EXPECTED` 0x70 → 0x68 (paylaşılan dosyada var olan satır değişti).
+- **Sensör MPU-6050 (öneride MPU-6500).** Ölçek, burst okuma ve 200 Hz ayarları iki çipte aynı.
+  ACCEL_CONFIG2 (0x1D) 6050'de yok, yazmak etkisiz; ivme filtresi CONFIG DLPF_CFG=2'den geliyor.
+  Rapor ve README'de sensör adı düzeltilecek.
+- **0x1D çelişkisi:** Çipte MPU-6050 yazıyor ve WHO_AM_I 0x68; ancak 6050'de olmayan ACCEL_CONFIG2
+  (0x1D) yazılıp geri okunabildi. Çip 6500 ailesine yakın bir klon ya da yanlış etiketli olabilir.
+  Yazılım açısından fark yok (ölçek, burst, 200 Hz aynı); raporda 'MPU-6050 olarak etiketli, 0x68
+  dönen modül' diye anılacak.
+- **D2 yaw** çıkarımla doğrulandı (X, Y, Z eksenleri sağ el kuralına uyuyor); doğrudan kontrol oyunu
+  karta bağlarken (M3) yapılacak.
   `PD_AIM_YAW_SIGN` = `PD_AIM_PITCH_SIGN` = 1 kalır (kullanıcı kararı).
 
 ## 9. Sonuç
