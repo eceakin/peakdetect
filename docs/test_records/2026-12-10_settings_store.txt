@@ -1,0 +1,88 @@
+PeakDetect - Test kaydı: Adım 6.3, settings_store (nvs_test + güç kesme)
+========================================================================
+
+Tarih      : 2026-12-10
+Testi yapan: ekip (Ece Akın kaydetti)
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), MPU-6050 (WHO_AM_I 0x68), buton GPIO4 -> GND, port COM9
+ESP-IDF    : v5.5.6
+Ayar       : CONFIG_FREERTOS_HZ=1000, log NONE (bringup/nvs_test ve ana firmware)
+
+Bitti kriteri (yol haritası 6.3 ve öneri Bölüm 16 "NVS settings")
+-----------------------------------------------------------------
+- Yol haritası 6.3: hassasiyeti değiştirip 10 kez güç kesme; bilerek bozuk/aralık dışı kayıt yazıp
+  açma.
+- Öneri "NVS settings": ayar 10 güç kesmede korunur; bozuk CRC / yanlış sürüm / aralık dışı değer
+  kilitlenme olmadan varsayılana (Medium) döner.
+- nvs_test: 5/5 adım OK ve `# NVS CHECK=OK`.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\nvs_test -p COM9 flash monitor
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -p COM9 flash monitor
+
+Sonuç özeti
+-----------
+- 1) bringup/nvs_test (bozuk/aralık dışı kayıt doğrulaması):
+  - `BOOT,0.1.0,POWERON,0x00`
+  - `1_yaz_oku`: `durum=LOADED sonuc=OK` (arka planda çekirdek 0 göreviyle yazılıp geri okundu,
+    birebir eşit, yazma hatası 0)
+  - `2_bozuk_crc`: `durum=CORRUPT sonuc=OK` (tek bit bozuk CRC -> varsayılan ayar, kilitlenme yok)
+  - `3_yanlis_surum`: `durum=CORRUPT sonuc=OK` (geçerli CRC + yanlış sürüm -> varsayılan ayar,
+    kilitlenme yok)
+  - `4_sens7_aralik`: `durum=REPAIRED sonuc=OK` (hassasiyet=7 -> `SENS_MED` onarıldı, kalibrasyon
+    korundu, kilitlenme yok)
+  - `5_geri_yaz`: `durum=LOADED sonuc=OK` (varsayılan temiz kayıt geri yazılıp doğrulandı)
+  - `# NVS CHECK=OK` (5/5 adım geçti).
+- 2) Ana firmware ile güç kesme testi (10 kez):
+  - `nvs_test` sonrası ilk açılışta NVS'deki temiz varsayılan ayar okundu:
+    `BOOT,0.1.0,POWERON,0x68`, `CFG,MED`, `CAL,OK,-165,56,28`.
+  - Hassasiyet `HIGH` yapılıp 10 kez güç kesilip açıldı: açılışta `BOOT,0.1.0,POWERON,0x68`,
+    `CFG,HIGH`, `CAL,OK,-165,56,26` geldi; ayar 10 güç kesmede de korundu, kilitlenme olmadı.
+
+Bitti kriteri sağlandı: EVET (5/5 nvs_test OK, 10 güç kesmede ayar korundu, kilitlenme yok).
+SONUÇ: GEÇTİ
+
+Ham çıktı (monitör)
+-------------------
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+--- 0x40080400: _invalid_pc_placeholder at C:/esp/v5.5.6/esp-idf/components/xtensa/xtensa_vectors.S:2259
+entry 0x40080574
+--- 0x40080574: call_start_cpu0 at C:/esp/v5.5.6/esp-idf/components/bootloader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,POWERON,0x00
+# NVS 1_yaz_oku durum=LOADED sonuc=OK
+# NVS 2_bozuk_crc durum=CORRUPT sonuc=OK
+# NVS 3_yanlis_surum durum=CORRUPT sonuc=OK
+# NVS 4_sens7_aralik durum=REPAIRED sonuc=OK
+# NVS 5_geri_yaz durum=LOADED sonuc=OK
+# NVS CHECK=OK loader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,POWERON,0x68
+CFG,MED
+STAT,1310,0,0
+CAL,OK,-165,56,28
+AIM,0,0
+AIM,0,0
+AIM,0,0
+AIM,0,0
+AIM,0,0
+AIM,0,0
+BOOT,0.1.0,POWERON,0x68
+CFG,HIGH
+STAT,1315,0,0
+CAL,OK,-165,56,26
+AIM,0,0
+AIM,0,0
+AIM,0,0
+AIM,0,0
+AIM,0,0
+
+Gözlem: ayar 10 güç kesmede korundu, bozuk/aralık dışı kayıt varsayılana döndü, kilitlenme yok.

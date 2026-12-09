@@ -1,0 +1,11 @@
+# nvs_test ayarları. Üretilen sdkconfig commit'lenmez; ayarlar yalnızca bu dosyada durur.
+# ESP32-WROOM-32: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# 5.3 uart_boot ile aynı: bootloader ve uygulama log'u kapalı, porta yalnızca uart_link yazar.
+# Bu bring-up'ın "# NVS ..." satırları protokol dışıdır (bringup/README.md, nvs_test istisnası).
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+
+# Ana firmware ile aynı FreeRTOS tick (1000 Hz)
+CONFIG_FREERTOS_HZ=1000

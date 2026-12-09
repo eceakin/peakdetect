@@ -60,6 +60,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - 4.1b: ana firmware uçtan uca (app_mode + sampling_task); açılışta otomatik kalibrasyon; LOG/NVS/tam fault_monitor 2.6'da.
 - M3 (v0.1): oyun karttan bağlanıyor, tanıma Adım 8'de.
 - LOG modu (`raw_logger`) eklendi: butona basılı açılış → ikili çerçeve akışı, buton işareti bit 2.
+- settings_store (NVS): hassasiyet ve uzun basış kalibrasyonu kalıcı; yazma ayrı görevde.
 - Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.

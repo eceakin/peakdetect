@@ -57,6 +57,7 @@ pd_add_test(test_button_handler)
 pd_add_test(test_feedback_player)
 pd_add_test(test_app_mode)
 pd_add_test(test_raw_logger)
+pd_add_test(test_settings_codec)
 
 # --- Komut satırı programları ---
 add_executable(replay replay_main.c)            # replay <csv> [--sens] [--all] [-o]

@@ -2,16 +2,19 @@
  * app.c - PeakDetect ana uygulama ve 200 Hz sampling_task (iş 4.1b)
  *
  * Tüm core modüllerini, sürücüleri ve servisleri birleştirir:
- *   - Açılış sırası: uart_link -> svc_feedback_init + PAT_BOOT -> i2c_bus + mpu6500_init +
- *     WHO_AM_I -> BOOT satırı (gerçek imu_id ile) -> core reset'leri -> sampling_task (çekirdek 1)
- *     -> sampling_task içinde (çekirdek 1 kesme bağlılığı için) svc_button_init ->
- *     timebase_init/start -> wdt_init.
+ *   - Açılış sırası: uart_link -> svc_feedback_init + PAT_BOOT -> svc_settings_init (NVS) ->
+ *     i2c_bus + mpu6500_init + WHO_AM_I -> BOOT + CFG (+ bozuksa ERR,NVS) -> core reset'leri ->
+ *     sampling_task (çekirdek 1) -> sampling_task içinde (çekirdek 1 kesme bağlılığı için)
+ *     svc_button_init -> timebase_init/start -> wdt_init.
  *   - Açılış kalibrasyonu (ekip kararı): WHO_AM_I doğruysa kart her açılışta kendiliğinden 1 s
- *     kalibre olur; FAIL olursa bias 0 ile RUN'a geçilir.
+ *     kalibre olur; OK -> RAM'de kullanılır (NVS'e yazılmaz), FAIL -> NVS'ten yüklenen bias ile
+ *     devam edilir. Uzun basışla kalibrasyon OK olunca ve kısa basışla hassasiyet değişince
+ *     svc_settings_request_save ile çekirdek 0'daki yazma görevine bildirilir.
  *   - LOG modu (iş 2.6): butona basılı açılış (BTN_HELD_AT_BOOT, CONFIG_PD_LOG_MODE_ENABLE
  *     açıkken) -> BOOT -> SELFTEST -> CALIBRATE -> MODE_LOG. Açılıştaki tek BOOT satırından
  *     sonra yalnızca 16 byte'lık ikili çerçeveler (raw_logger + uart_link_write_bytes) gider.
- *   - NVS kalıcılığı ve tam fault_monitor 2.6'nın kalan parçalarındadır.
+ *     LOG modu yüklenen kalibrasyonu kullanır; LOG'da NVS'e kaydetme yapılmaz.
+ *   - Tam fault_monitor 2.6'nın kalan parçasındadır.
  *
  * Örnekleme yolunda vTaskDelay, meşgul döngü ve printf yoktur.
  * Metin satırları event_reporter + svc_report üzerinden, LOG çerçeveleri uart_link_write_bytes
@@ -46,6 +49,7 @@
 #include "svc_button.h"
 #include "svc_feedback.h"
 #include "svc_report.h"
+#include "svc_settings.h"
 #include "sysinfo.h"
 #include "timebase.h"
 #include "uart_link.h"
@@ -53,8 +57,9 @@
 
 /* ---------------- Açılıştan sampling_task'a aktarılan durum ---------------- */
 
-static bool s_imu_ok;  /* mpu6500_init başarılı ve WHO_AM_I == PD_WHO_AM_I_EXPECTED */
-static calib_t s_calib; /* geçerli gyro bias (LSB) ve ivme ölçeği (Q10) */
+static bool s_imu_ok;       /* mpu6500_init başarılı ve WHO_AM_I == PD_WHO_AM_I_EXPECTED */
+static settings_t s_settings; /* NVS'ten yüklenen ve uzun basış / kısa basışla güncellenen kalıcı ayarlar */
+static calib_t s_calib;     /* RAM'de etkin gyro bias (LSB) ve ivme ölçeği (Q10) */
 
 /* ---------------- Yardımcı eşlemeler ---------------- */
 
@@ -90,13 +95,15 @@ static void sampling_task(void *arg)
     ESP_ERROR_CHECK(timebase_start());
 
     pd_tick_t now = 0; /* tick (1 tick = PD_TICK_MS = 5 ms) */
-    sensitivity_t sens = SENS_MED;
+    sensitivity_t sens = (sensitivity_t)s_settings.sensitivity;
     thresholds_t th;
     sensitivity_apply(sens, &th);
     uint32_t overruns = 0;          /* açılıştan beri kaçırılan tik, adet */
     uint32_t i2c_errors = 0;        /* açılıştan beri I2C okuma hatası, adet */
     uint32_t loop_max_us = 0;       /* son 1 s penceresindeki en uzun döngü süresi, µs */
     uint8_t i2c_err_streak = 0;     /* art arda başarısız okuma sayısı, adet */
+    uint32_t last_nvs_errs = svc_settings_write_errors(); /* önceki NVS yazma hatası sayısı */
+    bool is_boot_cal = true;        /* ilk otomatik kalibrasyon mu (OK'de NVS'e yazılmaz) */
     pd_tick_t stat_window_start = 0; /* tick */
     pd_tick_t last_recover_tick = 0; /* tick */
 #ifdef CONFIG_PD_LOG_MODE_ENABLE
@@ -224,16 +231,22 @@ static void sampling_task(void *arg)
                 const bool entering_log = log_requested && log_enabled;
                 if (cal_ok) {
                     s_calib = cr.calib;
+                    if (!is_boot_cal && !entering_log) {
+                        /* Uzun basış kalibrasyonu kalıcı olarak NVS'e kaydedilir (açılış kalibrasyonu değil) */
+                        s_settings.calib = cr.calib;
+                        svc_settings_request_save(&s_settings);
+                    }
                     if (!entering_log) {
                         svc_feedback_play(PAT_CAL_OK, now);
                     }
                 } else {
-                    /* Ekip kararı: FAIL olursa bias 0 ile devam edilir */
-                    calib_set_default(&s_calib);
+                    /* FAIL olursa NVS'ten yüklenen (kayıt yoksa varsayılan) bias ile devam edilir */
+                    s_calib = s_settings.calib;
                     if (!entering_log) {
                         svc_feedback_play(PAT_CAL_FAIL, now);
                     }
                 }
+                is_boot_cal = false;
                 /* event_reporter sözleşmesi: önce CAL satırı, adım 6'da aim_reset +
                  * reporter_set_mode(MODE_RUN, now), adım 7'de o tick'in reporter_tick'i.
                  * LOG moduna girerken açılıştaki BOOT'tan sonra metin (CAL) gönderilmez. */
@@ -277,12 +290,14 @@ static void sampling_task(void *arg)
             }
         }
 
-        /* RUN'da kısa basış: hassasiyet değiştir + CFG satırı + geri bildirim */
+        /* RUN'da kısa basış: hassasiyet değiştir + NVS kaydı + CFG satırı + geri bildirim */
         if (mode == MODE_RUN) {
             if (btn == BTN_SHORT) {
                 sens = sensitivity_next(sens);
                 sensitivity_apply(sens, &th);
                 detector_set_thresholds(&th);
+                s_settings.sensitivity = (uint8_t)sens;
+                svc_settings_request_save(&s_settings);
                 report_out_t cfg_rep;
                 reporter_cfg(sens, &cfg_rep);
                 (void)svc_report_send(&cfg_rep);
@@ -325,6 +340,7 @@ static void sampling_task(void *arg)
                     has_aim = true;
                 }
             } else if (mode == MODE_CALIBRATE) {
+                is_boot_cal = false;
                 reporter_set_mode(MODE_CALIBRATE, now);
                 calibration_start(&s_calib, now);
                 svc_feedback_play(PAT_CAL_START, now);
@@ -353,6 +369,15 @@ static void sampling_task(void *arg)
         report_out_t tick_rep;
         reporter_tick(now, has_aim ? &aim : NULL, has_evt ? &evt : NULL, &tick_rep);
         (void)svc_report_send(&tick_rep);
+
+        /* Arka plan NVS yazma hatası olduysa ERR,NVS gönder (LOG modunda reporter_err susar) */
+        const uint32_t cur_nvs_errs = svc_settings_write_errors();
+        if (cur_nvs_errs != last_nvs_errs) {
+            last_nvs_errs = cur_nvs_errs;
+            report_out_t nvs_err_rep;
+            reporter_err(FAULT_NVS, &nvs_err_rep);
+            (void)svc_report_send(&nvs_err_rep);
+        }
 
         /* 8. LED ve buzzer desen adımı */
         svc_feedback_tick(now);
@@ -390,7 +415,12 @@ void app_start(void)
     svc_feedback_play(PAT_BOOT, 0);
     svc_feedback_tick(0);
 
-    /* 3. I2C veri yolu + MPU-6500 kurulumu + WHO_AM_I okuma
+    /* 3. Kalıcı ayarlar (NVS): açılışta yüklenir, bozuk/eski ise varsayılana dönülür */
+    const svc_settings_load_t nvs_load = svc_settings_init();
+    svc_settings_get(&s_settings);
+    s_calib = s_settings.calib;
+
+    /* 4. I2C veri yolu + MPU-6500 kurulumu + WHO_AM_I okuma
      * (BOOT satırında gerçek imu_id göndermek için reporter_boot'tan önce okunur) */
     const esp_err_t bus_err = i2c_bus_init();
     const esp_err_t mpu_err = (bus_err == ESP_OK) ? mpu6500_init() : bus_err;
@@ -403,7 +433,7 @@ void app_start(void)
         s_imu_ok = (mpu_err == ESP_OK) && (who_am_i == (uint8_t)PD_WHO_AM_I_EXPECTED);
     }
 
-    /* 4. Raporlayıcı + BOOT satırı */
+    /* 5. Raporlayıcı + BOOT + yüklenen hassasiyet CFG (+ NVS bozuksa ERR,NVS) */
 #ifdef CONFIG_PD_STAT_ENABLE
     const bool stat_enabled = true;
 #else
@@ -416,17 +446,27 @@ void app_start(void)
     reporter_boot(sysinfo_fw_version(), sysinfo_reset_name(), imu_id, &boot_rep);
     (void)svc_report_send(&boot_rep);
 
-    /* 5. Core modül sıfırlamaları */
-    calib_set_default(&s_calib);
+    report_out_t cfg_rep;
+    reporter_cfg((sensitivity_t)s_settings.sensitivity, &cfg_rep);
+    (void)svc_report_send(&cfg_rep);
+
+    if (nvs_load == SVC_SETTINGS_CORRUPT || nvs_load == SVC_SETTINGS_REPAIRED ||
+        nvs_load == SVC_SETTINGS_IO_ERR) {
+        report_out_t nvs_err_rep;
+        reporter_err(FAULT_NVS, &nvs_err_rep);
+        (void)svc_report_send(&nvs_err_rep);
+    }
+
+    /* 6. Core modül sıfırlamaları (yüklenen hassasiyet detector'a uygulanır) */
     gravity_reset();
     thresholds_t th;
-    sensitivity_apply(SENS_MED, &th);
+    sensitivity_apply((sensitivity_t)s_settings.sensitivity, &th);
     detector_init(&th);
     aim_reset();
     calibration_reset();
     raw_logger_reset();
 
-    /* 6. sampling_task: çekirdek 1, en yüksek uygulama önceliği */
+    /* 7. sampling_task: çekirdek 1, en yüksek uygulama önceliği */
     const BaseType_t ok = xTaskCreatePinnedToCore(
         sampling_task,
         "sampling",
