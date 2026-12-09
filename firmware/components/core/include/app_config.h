@@ -33,6 +33,11 @@
 #define PD_LONG_PRESS_MS 1000
 #define PD_LONG_PRESS_TICKS PD_MS_TO_TICKS(PD_LONG_PRESS_MS) /* 200 */
 
+/* timebase sürücüsü: TG0 Timer 0, 200 Hz örnekleme tiki (öneri Bölüm 13, register tablosu) */
+#define PD_APB_CLK_MHZ 80      /* MHz, APB saati (TG0 zamanlayıcılarının kaynağı) */
+#define PD_TIMEBASE_DIVIDER 80 /* TIMG0_T0CONFIG.DIVIDER: 80 MHz / 80 = 1 MHz sayım (1 sayım = 1 µs) */
+#define PD_TIMEBASE_ALARM_US (PD_APB_CLK_MHZ * PD_TICK_MS * 1000 / PD_TIMEBASE_DIVIDER) /* sayım (= µs), 5000 */
+
 #define PD_LOOP_TIMEOUT_MS 20  /* tik gelmezse loop-overrun hatası */
 #define PD_WDT_TIMEOUT_MS 500  /* görev watchdog'u */
 
@@ -126,6 +131,12 @@
 
 #if PD_AIM_LOOKBACK_TICKS < 1 || PD_AIM_LOOKBACK_TICKS > 200
 #error "app_config.h: PD_AIM_LOOKBACK_TICKS 1..200 olmalı (aim_tracker halka tamponu)"
+#endif
+
+/* TIMG_Tx_DIVIDER 16 bit, 2..65536 (TRM); alarm tam sayıya bölünmeli, yoksa 200 Hz kayar */
+#if PD_TIMEBASE_DIVIDER < 2 || PD_TIMEBASE_DIVIDER > 65536 || \
+    ((PD_APB_CLK_MHZ * PD_TICK_MS * 1000) % PD_TIMEBASE_DIVIDER) != 0
+#error "app_config.h: PD_TIMEBASE_DIVIDER 2..65536 olmalı ve alarm sayımını tam bölmeli"
 #endif
 
 #if PD_FRAME_LEN != 16

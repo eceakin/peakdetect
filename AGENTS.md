@@ -41,7 +41,9 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
   bootloader/uygulama log'u NONE; ESP32 ROM açılış metni kapatılamaz, `event_check` onu `atlanan` sayar (`pdproto.ROM_BOOT_PREFIXES`).
 - `aim_tracker` core modülü bitti (26 test); eksen işaretleri kartla doğrulanacak (D2).
 - Adım 5.2 `led_reg` bitti: `drivers/` içinde register seviyesinde `led` sürücüsü (`gpio_*` API'si yok). Register dökümü `#` önekli satırlarla.
-- Sıradaki işler: 5.4 `i2c_scan`, `game/` klasöründe ekran oyunu.
+- Adım 5.6 `tick_reg` bitti: `drivers/` içinde register seviyesinde `timebase` (TG0 T0, 200 Hz, IRAM ISR, görev bildirimi).
+  Kartta 50 s, 10 000 bildirim, 0 kaçan, aralık 5000 µs. TG0'da esp_timer (LAC) ve TWDT (MWDT) ile paylaşım: yalnızca INT_ENA/INT_CLR.
+- Sıradaki işler: `game/` klasöründe ekran oyunu.
 - Bu bölümü her kilometre taşında güncelleyin.
 
 ## Depo yapısı
