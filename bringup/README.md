@@ -566,6 +566,8 @@ BOOT,0.1.0,TASK_WDT,0x00
 
 ### 5.10 `stream`: kartta deneme
 
+Not: Artık ana firmware'in LOG modu (`raw_logger`, butona basılı açılış) da aynı 16 byte'lık ikili akışı üretir; ek olarak buton işareti (bit 2), yerçekimi donuk bayrağı (bit 4) ve hareket kararı (bit 1:0) taşır.
+
 Program: `mpu6500` (14 byte burst) + `timebase` (TG0 T0, 200 Hz) + core `frame_codec`. Akış görevi
 çekirdek 1'de, öncelik 20; her 5 ms bildiriminde bir çerçeve: `frame_from_raw` → `frame_pack` →
 `uart_link_write_bytes` (beklemez, yer yoksa atar). `seq` her çerçevede +1 (8 bit sarar).

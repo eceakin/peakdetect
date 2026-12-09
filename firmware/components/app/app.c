@@ -8,10 +8,14 @@
  *     timebase_init/start -> wdt_init.
  *   - Açılış kalibrasyonu (ekip kararı): WHO_AM_I doğruysa kart her açılışta kendiliğinden 1 s
  *     kalibre olur; FAIL olursa bias 0 ile RUN'a geçilir.
- *   - LOG modu, NVS kalıcılığı ve tam fault_monitor 2.6'da eklenecektir.
+ *   - LOG modu (iş 2.6): butona basılı açılış (BTN_HELD_AT_BOOT, CONFIG_PD_LOG_MODE_ENABLE
+ *     açıkken) -> BOOT -> SELFTEST -> CALIBRATE -> MODE_LOG. Açılıştaki tek BOOT satırından
+ *     sonra yalnızca 16 byte'lık ikili çerçeveler (raw_logger + uart_link_write_bytes) gider.
+ *   - NVS kalıcılığı ve tam fault_monitor 2.6'nın kalan parçalarındadır.
  *
  * Örnekleme yolunda vTaskDelay, meşgul döngü ve printf yoktur.
- * Bütün UART çıkışı event_reporter + svc_report üzerinden gider.
+ * Metin satırları event_reporter + svc_report üzerinden, LOG çerçeveleri uart_link_write_bytes
+ * üzerinden gider.
  */
 #include "app.h"
 
@@ -37,6 +41,7 @@
 #include "led.h"
 #include "mpu6500.h"
 #include "pd_types.h"
+#include "raw_logger.h"
 #include "sensitivity.h"
 #include "svc_button.h"
 #include "svc_feedback.h"
@@ -94,6 +99,12 @@ static void sampling_task(void *arg)
     uint8_t i2c_err_streak = 0;     /* art arda başarısız okuma sayısı, adet */
     pd_tick_t stat_window_start = 0; /* tick */
     pd_tick_t last_recover_tick = 0; /* tick */
+#ifdef CONFIG_PD_LOG_MODE_ENABLE
+    const bool log_enabled = true;
+#else
+    const bool log_enabled = false;
+#endif
+    bool log_requested = false; /* açılışta BTN_HELD_AT_BOOT algılandı mı */
 
     /* Açılış mod geçişleri: BOOT -> SELFTEST -> CALIBRATE (veya FAULT) */
     sys_mode_t mode = MODE_BOOT;
@@ -137,6 +148,9 @@ static void sampling_task(void *arg)
         }
         if (notified > 1u) {
             overruns += (notified - 1u);
+            if (mode == MODE_LOG) {
+                raw_logger_skip(notified - 1u);
+            }
         }
         now += (pd_tick_t)notified;
 
@@ -166,7 +180,20 @@ static void sampling_task(void *arg)
             imu_convert(&raw, &s_calib, &sample);
         }
 
-        /* 4. Moda göre işleme */
+        /* 4. Buton yoklama (200 Hz seviye örnekleme + debounce)
+         * Moda göre işlemeden önce yapılır: BTN_HELD_AT_BOOT ile cal_done aynı tick'e denk
+         * gelirse CAL satırı gitmez ve MODE_LOG'da bit 2 (PD_FLAG_BUTTON) debounced
+         * BTN_SHORT olayını taşır (docs/protocol.md Bölüm 2). */
+        const button_event_t btn = svc_button_poll(now);
+        if (btn == BTN_HELD_AT_BOOT) {
+            log_requested = true;
+            if (log_enabled) {
+                /* Açılıştaki BOOT satırından sonra metin (STAT/CAL) gitmesin */
+                reporter_set_mode(MODE_LOG, now);
+            }
+        }
+
+        /* 5. Moda göre işleme */
         aim_t aim = {0};
         bool has_aim = false;
         gesture_result_t evt = {0};
@@ -194,24 +221,63 @@ static void sampling_task(void *arg)
                 calibration_get(&cr);
                 cal_done = true;
                 cal_ok = (st == CAL_DONE_OK);
+                const bool entering_log = log_requested && log_enabled;
                 if (cal_ok) {
                     s_calib = cr.calib;
-                    svc_feedback_play(PAT_CAL_OK, now);
+                    if (!entering_log) {
+                        svc_feedback_play(PAT_CAL_OK, now);
+                    }
                 } else {
-                    /* Ekip kararı: FAIL olursa bias 0 ile RUN'a geçilir */
+                    /* Ekip kararı: FAIL olursa bias 0 ile devam edilir */
                     calib_set_default(&s_calib);
-                    svc_feedback_play(PAT_CAL_FAIL, now);
+                    if (!entering_log) {
+                        svc_feedback_play(PAT_CAL_FAIL, now);
+                    }
                 }
                 /* event_reporter sözleşmesi: önce CAL satırı, adım 6'da aim_reset +
-                 * reporter_set_mode(MODE_RUN, now), adım 7'de o tick'in reporter_tick'i */
-                report_out_t cal_rep;
-                reporter_cal(cal_ok, cr.bias, &cal_rep);
-                (void)svc_report_send(&cal_rep);
+                 * reporter_set_mode(MODE_RUN, now), adım 7'de o tick'in reporter_tick'i.
+                 * LOG moduna girerken açılıştaki BOOT'tan sonra metin (CAL) gönderilmez. */
+                if (!entering_log) {
+                    report_out_t cal_rep;
+                    reporter_cal(cal_ok, cr.bias, &cal_rep);
+                    (void)svc_report_send(&cal_rep);
+                }
+            }
+        } else if (mode == MODE_LOG) {
+            gesture_t decision = GESTURE_NONE;
+            bool gravity_frozen = false;
+            if (read_ok) {
+                const bool freeze = detector_wants_freeze();
+                motion_t motion;
+                gravity_update(&sample, freeze, &motion);
+                gravity_frozen = motion.gravity_frozen;
+                if (detector_update(&motion, sample.saturated, now, &evt) &&
+                    evt.gesture != GESTURE_NONE) {
+                    decision = evt.gesture;
+                    svc_feedback_play(gesture_to_pattern(evt.gesture), now);
+                }
+            }
+            const raw_logger_in_t log_in = {
+                .raw            = read_ok ? &raw : NULL,
+                .decision       = decision,
+                .button_mark    = (btn == BTN_SHORT),
+                .saturated      = read_ok ? sample.saturated : false,
+                .gravity_frozen = gravity_frozen,
+                .sensor_err     = !read_ok,
+            };
+            uint8_t frame_buf[PD_FRAME_LEN];
+            raw_logger_build(&log_in, frame_buf);
+            (void)uart_link_write_bytes(frame_buf, sizeof frame_buf);
+
+            /* LOG'da FAULT yok; art arda I2C hatasında seyrek veri yolu kurtarması */
+            if (!read_ok && i2c_err_streak >= (uint8_t)PD_I2C_ERRORS_TO_RECOVER &&
+                (pd_tick_t)(now - last_recover_tick) >= (pd_tick_t)PD_I2C_RECOVER_MIN_TICKS) {
+                (void)i2c_bus_recover();
+                last_recover_tick = now;
             }
         }
 
-        /* 5. Buton yoklama (200 Hz seviye örnekleme + debounce) */
-        const button_event_t btn = svc_button_poll(now);
+        /* RUN'da kısa basış: hassasiyet değiştir + CFG satırı + geri bildirim */
         if (mode == MODE_RUN) {
             if (btn == BTN_SHORT) {
                 sens = sensitivity_next(sens);
@@ -222,8 +288,7 @@ static void sampling_task(void *arg)
                 (void)svc_report_send(&cfg_rep);
                 svc_feedback_play(sens_to_pattern(sens), now);
             }
-            /* BTN_LONG -> CALIBRATE geçişi adım 6'da app_mode_next kararına göre başlatılır.
-             * BTN_HELD_AT_BOOT: LOG modu 2.6'da; şimdilik mod değiştirmez, RUN sürer. */
+            /* BTN_LONG -> CALIBRATE geçişi adım 6'da app_mode_next kararına göre başlatılır. */
         }
 
         /* 6. Mod durum makinesi geçişi */
@@ -236,6 +301,8 @@ static void sampling_task(void *arg)
             .btn              = btn,
             .i2c_err_streak   = i2c_err_streak,
             .sensor_ok        = read_ok,
+            .log_requested    = log_requested,
+            .log_enabled      = log_enabled,
         };
         const sys_mode_t next_mode = app_mode_next(mode, &mode_in);
         if (next_mode != mode) {
@@ -261,6 +328,13 @@ static void sampling_task(void *arg)
                 reporter_set_mode(MODE_CALIBRATE, now);
                 calibration_start(&s_calib, now);
                 svc_feedback_play(PAT_CAL_START, now);
+            } else if (mode == MODE_LOG) {
+                gravity_reset();
+                detector_init(&th);
+                raw_logger_reset();
+                reporter_set_mode(MODE_LOG, now);
+                /* LOG'a girişte ayırt edici kısa geri bildirim: 3 kısa 1 kHz bip (PAT_SENS_HIGH) */
+                svc_feedback_play(PAT_SENS_HIGH, now);
             } else if (mode == MODE_FAULT) {
                 report_out_t err_rep;
                 reporter_set_mode(MODE_FAULT, now);
@@ -350,6 +424,7 @@ void app_start(void)
     detector_init(&th);
     aim_reset();
     calibration_reset();
+    raw_logger_reset();
 
     /* 6. sampling_task: çekirdek 1, en yüksek uygulama önceliği */
     const BaseType_t ok = xTaskCreatePinnedToCore(

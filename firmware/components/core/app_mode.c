@@ -31,8 +31,12 @@ sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
             return MODE_FAULT;
         }
         if (in->cal_done) {
-            /* Ekip kararı: OK de FAIL de RUN'a geçer (FAIL'de bias 0 ile). */
+            /* Ekip kararı: OK de FAIL de devam eder (FAIL'de bias 0 ile).
+             * LOG isteği yalnızca CONFIG_PD_LOG_MODE_ENABLE (log_enabled) açıkken geçerlidir. */
             (void)in->cal_ok;
+            if (in->log_enabled && (in->log_requested || in->btn == BTN_HELD_AT_BOOT)) {
+                return MODE_LOG;
+            }
             return MODE_RUN;
         }
         return MODE_CALIBRATE;
@@ -45,7 +49,7 @@ sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
             return MODE_CALIBRATE;
         }
         /* BTN_SHORT mod değiştirmez (yalnızca hassasiyet).
-         * BTN_HELD_AT_BOOT -> LOG modu 2.6'da; şimdilik RUN sürer. */
+         * BTN_HELD_AT_BOOT yalnızca açılış kalibrasyonundan sonra LOG'a geçirir; RUN'da etkisiz. */
         return MODE_RUN;
 
     case MODE_FAULT:
@@ -55,7 +59,7 @@ sys_mode_t app_mode_next(sys_mode_t cur, const app_mode_input_t *in)
         return MODE_FAULT;
 
     case MODE_LOG:
-        /* LOG modu 2.6'da; bu modda beklenmeyen girdi modu değiştirmez. */
+        /* LOG'dan çıkış yok (yalnızca reset). Sensör hatası FAULT'a geçirmez. */
         return MODE_LOG;
 
     default:

@@ -1,0 +1,64 @@
+PeakDetect - Test kaydı: Adım 6.6 LOG modu (raw_logger)
+=======================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), MPU-6050 (I2C GPIO21/22, 0x68),
+             LED'ler GPIO25/26/27/2, buzzer GPIO18, buton GPIO4 -> GND, port COM9
+ESP-IDF    : v5.5.6
+Firmware   : 0.1.0 (ana firmware + raw_logger / LOG modu)
+Protokol   : Sürüm 3 (LOG modu: tek BOOT satırı + 16 byte ikili çerçeve)
+
+Bitti kriteri (yol haritası 6.6)
+--------------------------------
+5.10'daki 200 Hz ham çerçeve akışının ana firmware içindeki raw_logger servisi üzerinden
+çalışması; decode.py raporunun hatasız çıkması ve buton işaretinin (flags bit 2) CSV'de
+görünmesi.
+
+Kayıt 1 (asıl kanıt): log_test3
+-------------------------------
+- Akış: Kayıt, kart RUN modundayken başlatıldı; ardından kullanıcı butonu (GPIO4) basılı
+  tutularak EN ile reset atılıp LOG moduna geçildi. Baştaki AIM/STAT satırları RUN
+  modundan geldi; LOG moduna geçildikten sonra yalnızca 16 byte'lık ikili çerçeveler aktı.
+- decode.py özeti:
+  cerceve          : 11 371
+  sure             : 56,9 s
+  checksum hatasi  : 0
+  kayip cerceve    : 0
+  buton isareti    : 5
+  sensor hatasi    : 0
+  SONUC            : TAMAM
+- flags özeti:
+  karar (bit 1:0)  : WEB 5, ICE 1
+  buton (bit 2)    : 5 çerçeve
+  doymus (bit 3)   : 41 çerçeve
+  donuk (bit 4)    : 1170 çerçeve
+  sensor hatasi (5): 0 çerçeve
+
+Kayıt 2 (not): log_test2
+------------------------
+- Gözlem: Kayıt sürerken kart LOG modundayken reset atıldı.
+- decode.py sonucu: 1 checksum hatası + 153 "kayıp" çerçeve.
+- Açıklama: Reset anında UART'ta yarım kalan çerçeve 1 checksum hatasına, reset sonrası
+  sıra numarasının (seq) yeniden 0'dan başlaması ise aradaki fark kadar (153) "kayıp"
+  sayılmasına yol açtı. Gerçek veri kaybı değildir.
+- Adım 8 kuralı: LOG modundayken kayıt sürerken reset atılmaz. Kart önce normal açılır,
+  PC'de kayıt başlatılır, ardından butona basılı EN ile LOG moduna geçilir.
+
+Kod incelemesi ve Adım 8 notları
+--------------------------------
+- Buton işareti zamanlaması (app.c, button_handler.c):
+  LOG modunda flags bit 2 (PD_FLAG_BUTTON), app.c içinde `btn == BTN_SHORT` koşuluna
+  bağlıdır. button_handler.c içindeki button_update() fonksiyonu BTN_SHORT olayını basış
+  anında değil, **bırakma anında** (kararlı bırakılmış durumuna geçildiği ilk tick'te,
+  PD_DEBOUNCE_SAMPLES = 6 örnek = 30 ms debounce sonrası) ve yalnızca **tek bir çerçeve**
+  için üretir; basılı kalınan her çerçeveye konmaz. Açılışta LOG'a girmek için tutulan
+  buton bırakıldığında (s_suppressed) veya 1 s üzeri uzun basışta (BTN_LONG) işaret
+  üretilmez. log_test3'teki 5 kısa basışın tam 5 çerçeve üretmesi bunu doğruluyor.
+- Doymuş çerçeveler (41 çerçeve):
+  PD_FLAG_SATURATED (|raw| >= 32767) bitinin 41 çerçevede set olması, sert silkelemede
+  ±8 g ivme sınırına ulaşıldığını gösteriyor. Adım 8'de veri analizi ve eşik/ölçek
+  değerlendirmesinde dikkate alınacak.
+
+SONUÇ: GEÇTİ (log_test3: 11 371 çerçeve, 56,9 s, 0 checksum, 0 kayıp, 5 buton işareti,
+              0 sensör hatası, SONUC TAMAM)
