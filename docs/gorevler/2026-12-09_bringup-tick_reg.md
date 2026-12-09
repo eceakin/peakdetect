@@ -149,7 +149,7 @@ Karta yükleme ve monitör ekipte (yapılmadı).
    → `Project build complete`.
 2. Yükleme: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg -p COM9 flash`.
 3. Monitör: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\tick_reg -p COM9 monitor`.
-   Beklenen: `BOOT,0.1.0,POWERON,0x00`, `# TB INIT ESP_OK`, `# TB CFG DIV=80 ALARM_US=5000 HZ=200 CORE=1 TICK_HZ=1000`,
+   Beklenen: `BOOT,0.1.0,POWERON,0x00`, `# TB INIT ESP_OK`, `# TB CFG DIV=80 ALARM_CNT=5000 PERIOD_US=5000 HZ=200 CORE=1 TICK_HZ=1000`,
    `# REG TG0_CLK=1 WAS_ON=1 ...`, `# REG T0CONFIG=0xE00A0C00 DIV=80`, `# REG EN=1 INC=1 AR=1 LVL=1 ALARM_EN=1`,
    `# REG T0ALARMLO=0x00001388 (5000) T0ALARMHI=0x00000000`, `# REG INT_ENA=0x0000000? T0=1` (bit 3 LACT da 1 olabilir),
    `# REG CHECK=OK`.
@@ -201,9 +201,10 @@ kapandığı için N ∈ {2000, 2001}; 1999 ancak bir aralık ≥ 5 ms gecikirse
   `sampling_task` değerleri kendi işinde `app_config.h`'e girecek.
 
 - (yönetici) Kabul sınırı önerisi: 10 s'de N = 2000 ± 1, MISS = 0, TO = 0, aralık 4800–5200 µs.
-- (yönetici) İnceleme notları (KÜÇÜK, HIZLI seviyede düzeltilmedi, sonraki dokunuşta):
-  - C1: `PD_TIMEBASE_ALARM_US` aslında sayım; DIVIDER ≠ APB_MHZ olursa main.c'deki µs penceresi yanlış olur.
-    `PD_TIMEBASE_ALARM_COUNT` adı + µs hedefi `PD_TICK_MS * 1000` ya da `#error`'a `DIVIDER == APB_MHZ` koşulu.
+- (yönetici) İnceleme notları (KÜÇÜK):
+  - C1: DÜZELTİLDİ (kullanıcı isteği, merge öncesi): sabitin adı `PD_TIMEBASE_ALARM_COUNT` (1 MHz sayımda,
+    = PD_TICK_MS × 1000). Bring-up µs penceresi `ALARM_PERIOD_US = ALARM_COUNT × DIVIDER / APB_MHZ`'ten
+    hesaplanıyor (bölen değişse de doğru); `# TB CFG` satırı artık `ALARM_CNT=` ve `PERIOD_US=` yazıyor.
   - C2: main.c dökümündeki bit konumları elle yazılmış; `_S` makrolarına geçilmeli ve `EDGE=` alanı yazdırılmalı.
 
 ## 9. Sonuç

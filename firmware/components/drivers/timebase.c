@@ -59,7 +59,7 @@
 
 _Static_assert(PD_PIN_DEBUG_TICK <= TB_MAX_PIN_LOW_BANK,
                "timebase.c hata ayiklama pinini GPIO0-31 bankasindan surer");
-_Static_assert(PD_TIMEBASE_ALARM_US > 0, "alarm sayimi pozitif olmali");
+_Static_assert(PD_TIMEBASE_ALARM_COUNT > 0, "alarm sayimi pozitif olmali");
 
 /* T0CONFIG'te bu sürücünün beklediği sabit bitler (EN ve ALARM_EN hariç) */
 #define TB_CFG_BASE                                                                                \
@@ -148,7 +148,7 @@ esp_err_t timebase_init(TaskHandle_t notify_task)
     REG_WRITE(TIMG_T0CONFIG_REG(TB_GROUP), 0);
     REG_WRITE(TIMG_T0CONFIG_REG(TB_GROUP), TB_CFG_BASE | TIMG_T0_ALARM_EN);
     counter_load_zero();
-    REG_WRITE(TIMG_T0ALARMLO_REG(TB_GROUP), (uint32_t)PD_TIMEBASE_ALARM_US);
+    REG_WRITE(TIMG_T0ALARMLO_REG(TB_GROUP), (uint32_t)PD_TIMEBASE_ALARM_COUNT);
     REG_WRITE(TIMG_T0ALARMHI_REG(TB_GROUP), 0);
     REG_WRITE(TIMG_INT_CLR_TIMERS_REG(TB_GROUP), TIMG_T0_INT_CLR);
     portEXIT_CRITICAL(&s_lock);
@@ -210,7 +210,7 @@ bool timebase_reg_check(const timebase_regs_t *r)
     }
     const uint32_t cfg_expected = TB_CFG_BASE | TIMG_T0_ALARM_EN | TIMG_T0_EN;
     return ((r->t0config & TB_CFG_CHECK_MASK) == cfg_expected) &&
-           (r->t0alarmlo == (uint32_t)PD_TIMEBASE_ALARM_US) && (r->t0alarmhi == 0) &&
+           (r->t0alarmlo == (uint32_t)PD_TIMEBASE_ALARM_COUNT) && (r->t0alarmhi == 0) &&
            ((r->int_ena & TIMG_T0_INT_ENA) != 0) &&
            ((r->perip_clk_en & DPORT_TIMERGROUP_CLK_EN) != 0);
 }

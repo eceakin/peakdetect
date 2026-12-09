@@ -43,7 +43,8 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - Adım 5.2 `led_reg` bitti: `drivers/` içinde register seviyesinde `led` sürücüsü (`gpio_*` API'si yok). Register dökümü `#` önekli satırlarla.
 - Adım 5.6 `tick_reg` bitti: `drivers/` içinde register seviyesinde `timebase` (TG0 T0, 200 Hz, IRAM ISR, görev bildirimi).
   Kartta 50 s, 10 000 bildirim, 0 kaçan, aralık 5000 µs. TG0'da esp_timer (LAC) ve TWDT (MWDT) ile paylaşım: yalnızca INT_ENA/INT_CLR.
-- Sıradaki işler: `game/` klasöründe ekran oyunu.
+- Sıradaki işler: önce kartlı işler → 5.10 `stream`, sonra 5.7 `button_reg`, 5.8 `tones`, 5.9 `wdt_test`.
+  Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.
 
 ## Depo yapısı

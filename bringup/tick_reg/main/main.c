@@ -55,9 +55,11 @@
 #define SUMMARY_PERIOD_US (REPORT_PERIOD_US * SUMMARY_PERIODS) /* µs, 10 s */
 #define EXPECTED_TICKS (PD_SAMPLE_HZ * SUMMARY_PERIODS)       /* 2000 */
 #define EXPECTED_TICKS_TOL 1                       /* ± bildirim, pencere kenarı */
-#define JITTER_OK_US 200                           /* µs, aralık PD_TIMEBASE_ALARM_US ± bu kadar */
-#define INTERVAL_MIN_OK_US (PD_TIMEBASE_ALARM_US - JITTER_OK_US) /* 4800 */
-#define INTERVAL_MAX_OK_US (PD_TIMEBASE_ALARM_US + JITTER_OK_US) /* 5200 */
+/* µs, alarm periyodu: sayım × bölen / APB MHz (bölen değişse de doğru kalır), 5000 */
+#define ALARM_PERIOD_US (PD_TIMEBASE_ALARM_COUNT * PD_TIMEBASE_DIVIDER / PD_APB_CLK_MHZ)
+#define JITTER_OK_US 200                           /* µs, aralık ALARM_PERIOD_US ± bu kadar */
+#define INTERVAL_MIN_OK_US (ALARM_PERIOD_US - JITTER_OK_US) /* 4800 */
+#define INTERVAL_MAX_OK_US (ALARM_PERIOD_US + JITTER_OK_US) /* 5200 */
 #define INIT_FAIL_RETRY_MS 1000                    /* ms, init hatasında hata satırı tekrarı */
 
 /* T0CONFIG alan çözümü (yalnızca döküm satırı için; ESP32 TRM Timer Group) */
@@ -153,8 +155,8 @@ static void tick_task(void *arg)
             emit("# TB INIT %s\n", esp_err_to_name(err));
         }
     }
-    emit("# TB CFG DIV=%d ALARM_US=%d HZ=%d CORE=%d TICK_HZ=%d\n", PD_TIMEBASE_DIVIDER,
-         (int)PD_TIMEBASE_ALARM_US, PD_SAMPLE_HZ, xPortGetCoreID(), (int)configTICK_RATE_HZ);
+    emit("# TB CFG DIV=%d ALARM_CNT=%d PERIOD_US=%d HZ=%d CORE=%d TICK_HZ=%d\n", PD_TIMEBASE_DIVIDER,
+         (int)PD_TIMEBASE_ALARM_COUNT, (int)ALARM_PERIOD_US, PD_SAMPLE_HZ, xPortGetCoreID(), (int)configTICK_RATE_HZ);
 
     (void)timebase_start();
     timebase_regs_t regs;
