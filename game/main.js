@@ -1,32 +1,21 @@
-// main.js - Ekran oyunu iskeleti: giris merkezi, durum ve requestAnimationFrame dongusu.
+// main.js - Ekran oyunu dongusu: giris merkezi, game_logic durumu ve Canvas cizimi.
 
 import { createAimMapper } from './aim_map.js';
+import { createGame, update } from './game_logic.js';
 import { createInputHub, attachMouseKeyboard } from './input.js';
 import { renderScene } from './render.js';
 
-const SPELL_FLIGHT_S = 0.22; // buyunun nisangaha ulasma suresi (s)
-const SPELL_BURST_S = 0.28;  // hedefte parlama suresi (s)
-const MAX_DT_S = 0.1;        // sekme arka planda kalirsa sicramayi onle
+const MAX_DT_MS = 100; // sekme arka planda kalirsa sicramayi onle
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 const sourceEl = document.getElementById('status-source');
 const lastEventEl = document.getElementById('status-event');
 
-const state = {
+let state = createGame(Date.now() >>> 0, {
   width: canvas.width,
   height: canvas.height,
-  player: {
-    x: canvas.width / 2,
-    y: canvas.height - 46,
-    radius: 18,
-  },
-  aim: {
-    x: canvas.width / 2,
-    y: canvas.height / 2,
-  },
-  effects: [],
-};
+});
 
 const aimMapper = createAimMapper({ width: state.width, height: state.height });
 const inputHub = createInputHub('Fare/klavye');
@@ -34,51 +23,41 @@ attachMouseKeyboard(canvas, inputHub);
 
 sourceEl.textContent = inputHub.getSource();
 
+const pendingEvents = [];
+
 function updateLastEventText(text) {
   lastEventEl.textContent = text;
 }
 
 inputHub.subscribe((ev) => {
   if (ev.type === 'aim') {
-    state.aim.x = ev.x;
-    state.aim.y = ev.y;
+    pendingEvents.push({ type: 'aim', x: ev.x, y: ev.y });
     updateLastEventText(`AIM (${Math.round(ev.x)}, ${Math.round(ev.y)})`);
   } else if (ev.type === 'spell') {
-    state.effects.push({
-      gesture: ev.gesture,
-      startX: state.player.x,
-      startY: state.player.y,
-      targetX: state.aim.x,
-      targetY: state.aim.y,
-      age: 0,
-      flightDuration: SPELL_FLIGHT_S,
-      burstDuration: SPELL_BURST_S,
-    });
+    pendingEvents.push({ type: 'spell', gesture: ev.gesture });
     updateLastEventText(
       `SPELL ${ev.gesture} → (${Math.round(state.aim.x)}, ${Math.round(state.aim.y)})`,
     );
   } else if (ev.type === 'recenter') {
     const pos = aimMapper.recenter();
-    state.aim.x = pos.x;
-    state.aim.y = pos.y;
+    pendingEvents.push({ type: 'aim', x: pos.x, y: pos.y });
     updateLastEventText('Ortalandı (Space)');
+  } else if (ev.type === 'restart') {
+    if (state.gameOver) {
+      pendingEvents.push({ type: 'restart', seed: Date.now() >>> 0 });
+      updateLastEventText('Oyun yeniden başlatıldı (Enter)');
+    }
   }
 });
 
 let lastFrameMs = performance.now();
 
 function step(nowMs) {
-  const dt = Math.min(Math.max((nowMs - lastFrameMs) / 1000, 0), MAX_DT_S);
+  const dtMs = Math.min(Math.max(nowMs - lastFrameMs, 0), MAX_DT_MS);
   lastFrameMs = nowMs;
 
-  for (let i = state.effects.length - 1; i >= 0; i -= 1) {
-    const fx = state.effects[i];
-    fx.age += dt;
-    if (fx.age >= fx.flightDuration + fx.burstDuration) {
-      state.effects.splice(i, 1);
-    }
-  }
-
+  const events = pendingEvents.splice(0, pendingEvents.length);
+  update(state, dtMs, events);
   renderScene(ctx, state);
   requestAnimationFrame(step);
 }
