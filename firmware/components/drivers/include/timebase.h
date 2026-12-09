@@ -38,7 +38,7 @@ typedef struct {
 } timebase_regs_t;
 
 /* TG0 saatini (kapalıysa) açar, T0'ı durmuş hâlde kurar: EN=0, sayaç 0, DIVIDER, INCREASE=1,
- * AUTORELOAD=1, LEVEL_INT_EN=1, ALARM_EN=1, alarm = PD_TIMEBASE_ALARM_US; T0 kesme bayrağını
+ * AUTORELOAD=1, LEVEL_INT_EN=1, ALARM_EN=1, alarm = PD_TIMEBASE_ALARM_COUNT; T0 kesme bayrağını
  * temizler, kaynağı esp_intr_alloc ile bağlar ve INT_ENA'da yalnızca T0 bitini açar.
  * Zamanlayıcıyı başlatmaz (timebase_start).
  * notify_task her tikte bildirilir. Hata: notify_task NULL -> ESP_ERR_INVALID_ARG; ikinci çağrı ->
@@ -57,7 +57,7 @@ void timebase_read_regs(timebase_regs_t *out);
 
 /* Çalışan zamanlayıcının beklenen değerlerde olup olmadığı: T0CONFIG'te EN, INCREASE,
  * AUTORELOAD, LEVEL_INT_EN, ALARM_EN = 1, EDGE_INT_EN = 0, DIVIDER = PD_TIMEBASE_DIVIDER;
- * ALARM = PD_TIMEBASE_ALARM_US; INT_ENA'da T0 biti 1; TG0 saati açık.
+ * ALARM = PD_TIMEBASE_ALARM_COUNT; INT_ENA'da T0 biti 1; TG0 saati açık.
  * Not: donanım alarm anında ALARM_EN'i temizler, ISR yeniden set eder; okuma bu birkaç µs'lik
  * aralığa denk gelirse FAIL görülebilir (pratikte timebase_start'tan hemen sonra okunur). */
 bool timebase_reg_check(const timebase_regs_t *r);

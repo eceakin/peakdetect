@@ -36,7 +36,7 @@
 /* timebase sürücüsü: TG0 Timer 0, 200 Hz örnekleme tiki (öneri Bölüm 13, register tablosu) */
 #define PD_APB_CLK_MHZ 80      /* MHz, APB saati (TG0 zamanlayıcılarının kaynağı) */
 #define PD_TIMEBASE_DIVIDER 80 /* TIMG0_T0CONFIG.DIVIDER: 80 MHz / 80 = 1 MHz sayım (1 sayım = 1 µs) */
-#define PD_TIMEBASE_ALARM_US (PD_APB_CLK_MHZ * PD_TICK_MS * 1000 / PD_TIMEBASE_DIVIDER) /* sayım (= µs), 5000 */
+#define PD_TIMEBASE_ALARM_COUNT (PD_APB_CLK_MHZ * PD_TICK_MS * 1000 / PD_TIMEBASE_DIVIDER) /* sayım (1 MHz sayımda, = PD_TICK_MS × 1000), 5000 */
 
 #define PD_LOOP_TIMEOUT_MS 20  /* tik gelmezse loop-overrun hatası */
 #define PD_WDT_TIMEOUT_MS 500  /* görev watchdog'u */
