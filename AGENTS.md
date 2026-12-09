@@ -123,9 +123,21 @@ Sürücüler için ek kurallar (öneri belgesi Bölüm 12–13):
 - `main` her zaman derlenir ve testleri geçer. Her iş ayrı dalda yapılır: `core/<modul>`,
   `drivers/<surucu>`, `bringup/<adim>`, `game/<is>`, `docs/<konu>`.
 - Commit mesajı: `<katman>: <ne yapıldı>`, örneğin `core: aim_tracker + 9 test`.
-- `git push`, merge ve karta yükleme öncesinde kullanıcıya sor.
+- `main`'e merge ve karta yükleme öncesinde kullanıcıya sor. Commit, `git push` ve PR açma iş
+  bitince sorulmadan yapılır; sonra kullanıcıya bildirilir.
 - Stage ederken dosyaları adıyla ekle; `git add -A` / `git add .` kullanma (pd-gorev'in stage adımı dahil).
 - Kartlı testlerin kanıtı `docs/test_records/YYYY-MM-DD_<konu>.txt` dosyasına yazılır.
+
+## Kullanıcıya ne zaman sorulur
+
+Ekip kararı: ajanlar izin/onay sorusunu en aza indirir. İş yapılır, sonunda ne yapıldığı kısaca söylenir;
+yanıt "… yapayım mı?" diye bitmez. Sonraki adım barizse o da yapılır.
+
+- **Sorulmadan yapılır:** test ve derleme, dal açma, adıyla stage, commit, push, PR açma, görev dosyası
+  ve belge güncelleme ("Şu anki durum" dahil), birleşmiş dalı silme.
+- **Yalnızca bunlarda sorulur:** `main`'e merge; karta yükleme; bitmiş modülde değişiklik;
+  `app_config.h`/`pd_types.h`'te var olan satırı değiştirme; protokol değişikliği; öneri belgesiyle
+  çelişen ya da onda net olmayan bir tasarım kararı; kullanıcının taslak dosyalarına dokunmak.
 
 ## "Bitti" demeden önce
 
