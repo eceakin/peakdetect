@@ -53,6 +53,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - `event_reporter` core modülü eklendi (22 test); `sampling_task` bağlantısı sonra.
 - `button_handler` core modülü eklendi (14 test); servis katmanı (GPIO4 ISR bayrağı + 200 Hz seviye örnekleme) sonra.
 - `feedback_player` core modülü eklendi (23 test); servis katmanı (led + buzzer sürücülerine bağlama) sonra.
+- Servisler: `svc_button`, `svc_feedback`, `svc_report`; kart denemesi `bringup/svc_demo`.
 - Ekran oyunu iskeleti (game/): protocol.js, aim_map.js, fare/klavye girişi.
 - Oyun mantığı (game_logic.js) eklendi: M1 – oyun fare ve klavyeyle oynanıyor.
 - Oyunda Web Serial bağlantısı ve kayıt oynatma eklendi; kartla oynama M3'te.
