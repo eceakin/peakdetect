@@ -1,0 +1,149 @@
+PeakDetect - Test kaydı: Adım 5.9 bring-up, wdt_test
+====================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), port COM9
+ESP-IDF    : v5.5.6
+Ayar       : CONFIG_FREERTOS_HZ=1000, CONFIG_ESP_TASK_WDT_EN=n, CONFIG_ESP_INT_WDT=y, log NONE
+
+Bitti kriteri (yol haritası 5.9)
+--------------------------------
+# REG CHECK=OK; 5 s boyunca 50 beslemede (# WDT FEED 1..50) reset olmadan çalışıyor;
+# WDT HANG satırından ~500 ms (PD_WDT_TIMEOUT_MS) sonra sistem reset'leniyor ve yeni BOOT
+satırında reset sebebi watchdog'u (TASK_WDT) gösteriyor.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\wdt_test -p COM9 flash monitor
+
+Sonuç özeti
+-----------
+- Register'lar:
+  - DPORT_PERIP_CLK_EN=0xF900E007 (TG0_CLK=1, WAS_ON=1 -> TG0 saati esp_timer tarafından
+    zaten açıktı; sürücü TG0'ı reset'lemedi, Timer 0 ve LAC etkilenmedi)
+  - TIMG0_WDTCONFIG0=0xE01F8000 (WDT_EN=1, WDT_STG0=3 sistem reset'i, STG1..3=0,
+    CPU/SYS_RESET_LENGTH=7 [3.2 µs], FLASHBOOT_MOD_EN=0)
+  - TIMG0_WDTCONFIG1=0x00500000 (CLK_PRESCALE=80 -> 80 MHz / 80 = 1 MHz, 1 µs/sayım)
+  - TIMG0_WDTCONFIG2=0x0007A120 (STG0_HOLD=500000 µs = 500 ms)
+  - TIMG0_WDTWPROTECT=0x00000000 (LOCKED=1, yazma koruması init/feed/stop sonrası kilitli)
+                                                                   -> REG CHECK=OK
+- Besleme ve reset testi:
+  - 5 s boyunca 100 ms arayla 50 besleme (# WDT FEED 1..50) reset olmadan tamamlandı.
+  - # WDT HANG t_us=5003898 satırından ~500 ms sonra donanım TG0 MWDT sistem reset'i üretti:
+    ROM satırı `rst:0x7 (TG0WDT_SYS_RESET)`.
+  - Yeni açılışta `BOOT,0.1.0,TASK_WDT,0x00` satırı geldi ve döngü tekrar başladı (# WDT FEED 1..5).
+- Reset sebebi adlandırma notu:
+  - ESP-IDF'in `esp_reset_reason()` fonksiyonu TG0 MWDT kaynaklı sistem reset'ini
+    (`RESET_REASON_CORE_MWDT0` / `TG0WDT_SYS_RESET`) `ESP_RST_TASK_WDT` olarak raporlar ve
+    `sysinfo_reset_name()` bunu `TASK_WDT` yazar.
+  - Ancak bu projede ESP-IDF'in Task Watchdog'u (`CONFIG_ESP_TASK_WDT_EN=n`) kapalıdır ve
+    `esp_task_wdt` API'si kullanılmaz; çalışan watchdog register seviyesinde kendi
+    `drivers/wdt.c` (TG0 MWDT) sürücümüzdür. Interrupt Watchdog (`CONFIG_ESP_INT_WDT=y`, TG1
+    MWDT) bundan bağımsız olarak açık kalmıştır.
+
+Bitti kriteri sağlandı: EVET (HANG'den ~500 ms sonra TG0WDT_SYS_RESET, yeni BOOT satırında TASK_WDT).
+SONUÇ: GEÇTİ
+
+Kod incelemesi - KÜÇÜK bulgular (düzeltilmeden kaydedildi)
+----------------------------------------------------------
+1. firmware/components/drivers/wdt.c (satır 106, 122): TIMG_WDTFEED_REG'e yazılan `1u` değeri
+   `WDT_FEED_VAL` gibi adlandırılmış bir sabit yapılabilir.
+2. firmware/components/drivers/wdt.c (satır 128-136): `wdt_stop()` fonksiyonu `wdt_feed()`'ten
+   farklı olarak `s_inited` kontrolü yapmıyor; tutarlılık için `if (s_inited)` eklenebilir.
+3. firmware/components/drivers/wdt.c (satır 69, 100): `_Static_assert` içinde `0xFFFFFFFFULL`
+   yerine `UINT32_MAX` kullanılabilir; satır 100 yorumundaki `80` sabiti `PD_APB_CLK_MHZ`
+   referansıyla yazılabilir.
+4. bringup/wdt_test/main/main.c (satır 42-48): Register dökümündeki bit konumları ve kilit
+   anahtarı (`DPORT_TG0_CLK_BIT`, `WDT_WKEY_UNLOCK_VAL` vb.) `soc/` başlıklarından bağımsız
+   olarak elle yeniden tanımlanmış; değerler doğru ancak `wdt.c` ile el ile senkron tutulmalıdır.
+
+Ham çıktı (monitör)
+-------------------
+er/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,TASK_WDT,0x00
+# WDT INIT ESP_OK TIMEOUT_MS=500
+# REG TG0_CLK=1 WAS_ON=1 PERIP_CLK_EN=0xF900E007
+# REG WDTCONFIG0=0xE01F8000 EN=1 STG0=3
+# REG WDTCONFIG1=0x00500000 PRESCALE=80
+# REG WDTCONFIG2=0x0007A120 HOLD_US=500000
+# REG WDTWPROTECT=0x00000000 LOCKED=1
+# REG CHECK=OK
+# WDT FEED 1
+# WDT FEED 2
+# WDT FEED 3
+# WDT FEED 4
+# WDT FEED 5
+# WDT FEED 6
+# WDT FEED 7
+# WDT FEED 8
+# WDT FEED 9
+# WDT FEED 10
+# WDT FEED 11
+# WDT FEED 12
+# WDT FEED 13
+# WDT FEED 14
+# WDT FEED 15
+# WDT FEED 16
+# WDT FEED 17
+# WDT FEED 18
+# WDT FEED 19
+# WDT FEED 20
+# WDT FEED 21
+# WDT FEED 22
+# WDT FEED 23
+# WDT FEED 24
+# WDT FEED 25
+# WDT FEED 26
+# WDT FEED 27
+# WDT FEED 28
+# WDT FEED 29
+# WDT FEED 30
+# WDT FEED 31
+# WDT FEED 32
+# WDT FEED 33
+# WDT FEED 34
+# WDT FEED 35
+# WDT FEED 36
+# WDT FEED 37
+# WDT FEED 38
+# WDT FEED 39
+# WDT FEED 40
+# WDT FEED 41
+# WDT FEED 42
+# WDT FEED 43
+# WDT FEED 44
+# WDT FEED 45
+# WDT FEED 46
+# WDT FEED 47
+# WDT FEED 48
+# WDT FEED 49
+# WDT FEED 50
+# WDT HANG t_us=5003898
+ets Jul 29 2019 12:21:46
+
+rst:0x7 (TG0WDT_SYS_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1396
+load:0x40078000,len:13720
+load:0x40080400,len:3008
+--- 0x40080400: _invalid_pc_placeholder at C:/esp/v5.5.6/esp-idf/components/xtensa/xtensa_vectors.S:2259
+entry 0x40080574
+--- 0x40080574: call_start_cpu0 at C:/esp/v5.5.6/esp-idf/components/bootloader/subproject/main/bootloader_start.c:27
+
+BOOT,0.1.0,TASK_WDT,0x00
+# WDT INIT ESP_OK TIMEOUT_MS=500
+# REG TG0_CLK=1 WAS_ON=1 PERIP_CLK_EN=0xF900E007
+# REG WDTCONFIG0=0xE01F8000 EN=1 STG0=3
+# REG WDTCONFIG1=0x00500000 PRESCALE=80
+# REG WDTCONFIG2=0x0007A120 HOLD_US=500000
+# REG WDTWPROTECT=0x00000000 LOCKED=1
+# REG CHECK=OK
+# WDT FEED 1
+# WDT FEED 2
+# WDT FEED 3
+# WDT FEED 4
+# WDT FEED 5
