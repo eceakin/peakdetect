@@ -34,7 +34,8 @@ HIZLI seviyede Adım 0–6'dan farklı olanlar:
 ## Adım 0 – Hazırlık
 
 1. `AGENTS.md` ve `docs/gorevler/README.md` dosyalarını oku.
-2. `git status` çalıştır. Commit'lenmemiş değişiklik varsa dur ve kullanıcıya ne yapılacağını sor.
+2. `git status` çalıştır. Commit'lenmemiş değişiklikler kullanıcının taslağı olabilir: dokunma,
+   commit'e katma. Yalnızca dal değiştirmeyi engelliyorsa kullanıcıya sor.
 3. `git switch main`, `git pull`, sonra `AGENTS.md`'deki adlandırmayla yeni dal aç.
 4. `${CLAUDE_SKILL_DIR}/gorev-sablonu.md` şablonundan görev dosyasını oluştur
    (`docs/gorevler/YYYY-MM-DD_<kisa-ad>.md`). Bölüm 1'e isteği yaz.
@@ -67,7 +68,8 @@ aynı dosyayı düzenlemez. Paralel çalıştırma yalnızca dosya kümeleri tam
 
 ## Adım 4 – İnceleme (iki inceleyici paralel)
 
-1. `git add -A` çalıştır. Bu commit değildir; Gemini'nin yeni dosyaları da görmesi için gerekir.
+1. Görevin dosyalarını **adıyla** stage et (`git add -A` / `git add .` yok; kökte kullanıcının
+   taslakları olabilir). Bu commit değildir; Gemini'nin yeni dosyaları da görmesi için gerekir.
 2. Durumu `İNCELEME` yap. `reviewer` ve `gemini-reviewer` ajanlarını **aynı anda** çağır.
    İkisine de görev dosyasının yolunu ve tur numarasını ver.
 3. İkisi de kendi bölümüne yazınca bölüm 7'yi doldur. Her KRİTİK ve ÖNEMLİ bulgu için karar
@@ -89,11 +91,11 @@ aynı dosyayı düzenlemez. Paralel çalıştırma yalnızca dosya kümeleri tam
 
 1. Son doğrulama: host testleri, Python testleri ve firmware değiştiyse `idf.ps1 build`.
    Sonuçları bölüm 9'a yaz.
-2. `AGENTS.md`'deki "Şu anki durum" bölümünün değişmesi gerekiyorsa değişikliği öner.
-3. Kullanıcıya Türkçe özet ver: ne yapıldı, hangi kararlar verildi, testler neyi kanıtlıyor,
-   bölüm 8'de onay bekleyen ne var.
-4. `AGENTS.md` biçiminde bir commit mesajı öner. Görev dosyası da commit'e girer.
-   **Commit ve push'u kullanıcı onaylamadan yapma.** Onaydan sonra durumu `BİTTİ` yap.
+2. `AGENTS.md`'deki "Şu anki durum" bölümünün değişmesi gerekiyorsa güncelle.
+3. Durumu `BİTTİ` yap. `AGENTS.md` biçiminde commit at (görev dosyası da girer), push et, PR aç.
+   Sorma (`AGENTS.md` → "Kullanıcıya ne zaman sorulur"); `main`'e merge kullanıcıda.
+4. Kullanıcıya Türkçe özet ver: ne yapıldı, hangi kararlar verildi, testler neyi kanıtlıyor,
+   bölüm 8'de onay bekleyen ne var, PR bağlantısı.
 
 ## Bir şey ters giderse
 
