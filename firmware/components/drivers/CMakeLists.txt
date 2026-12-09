@@ -12,8 +12,10 @@
 # button: register seviyesinde (soc: gpio_reg.h, io_mux_reg.h, rtc_io_reg.h), esp_intr_alloc
 # (esp_hw_support); ISR kenar zamanını esp_timer_get_time ile alır -> esp_timer (ortak bileşen
 # değil, açıkça istenir). Genel başlık button.h yalnızca esp_err.h içerir, PRIV_REQUIRES yeterli.
+# buzzer: register seviyesinde LEDC (soc: ledc_reg.h, dport_reg.h, gpio_reg.h, io_mux_reg.h);
+# esp_driver_ledc ve esp_driver_gpio istenmez.
 idf_component_register(SRCS "drivers.c" "uart_link.c" "sysinfo.c" "led.c" "i2c_bus.c" "mpu6500.c"
-                            "timebase.c" "button.c"
+                            "timebase.c" "button.c" "buzzer.c"
                        INCLUDE_DIRS "include"
                        REQUIRES core
                        PRIV_REQUIRES esp_driver_uart esp_driver_i2c esp_system esp_timer soc)
