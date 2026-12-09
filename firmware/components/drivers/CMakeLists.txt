@@ -9,8 +9,11 @@
 # içermez (ileri bildirim), bu yüzden PRIV_REQUIRES yeterli. mpu6500 yalnızca i2c_bus'ı kullanır.
 # timebase: register seviyesinde (soc), kesme bağlama esp_intr_alloc (esp_hw_support, ortak bileşen);
 # genel başlığı FreeRTOS TaskHandle_t'yi içerir (freertos ortak bileşen), ek REQUIRES gerekmez.
+# button: register seviyesinde (soc: gpio_reg.h, io_mux_reg.h, rtc_io_reg.h), esp_intr_alloc
+# (esp_hw_support); ISR kenar zamanını esp_timer_get_time ile alır -> esp_timer (ortak bileşen
+# değil, açıkça istenir). Genel başlık button.h yalnızca esp_err.h içerir, PRIV_REQUIRES yeterli.
 idf_component_register(SRCS "drivers.c" "uart_link.c" "sysinfo.c" "led.c" "i2c_bus.c" "mpu6500.c"
-                            "timebase.c"
+                            "timebase.c" "button.c"
                        INCLUDE_DIRS "include"
                        REQUIRES core
-                       PRIV_REQUIRES esp_driver_uart esp_driver_i2c esp_system soc)
+                       PRIV_REQUIRES esp_driver_uart esp_driver_i2c esp_system esp_timer soc)

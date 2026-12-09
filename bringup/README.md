@@ -88,6 +88,9 @@ bringup/<ad>/
 - **5.6 `tick_reg` istisnası:** aynı kural, `# TB`, `# REG`, `# TICK` satırları (görev
   `2026-12-09_bringup-tick_reg`). Biçimlendirme yalnızca `bringup/tick_reg/main/main.c`'dedir;
   `timebase` sürücüsü yazdırma yapmaz. 5.6 monitörle (ve GPIO23'te mantık analizörüyle) doğrulanır.
+- **5.7 `button_reg` istisnası:** aynı kural, `# BTN`, `# REG` satırları (görev
+  `2026-12-09_bringup-button_reg`). Biçimlendirme ve gruplama yalnızca `bringup/button_reg/main/main.c`'dedir;
+  `button` sürücüsü yazdırma yapmaz. 5.7 monitörle doğrulanır.
 
 ## Komutlar (normal PowerShell, depo kökünde)
 
@@ -129,7 +132,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\bli
 | 5.4 | `i2c_scan` | 0x08–0x77 taramasında yalnızca 0x68 cevap veriyor | **Bitti** (2026-12-08): 17 turun hepsinde `FOUND 0x68`, `TOTAL=1 ERR=0`, `CHECK=OK`; kanıt `docs/test_records/2026-12-08_i2c_scan.txt` |
 | 5.5 | `imu_raw` | WHO_AM_I kayıtlı; düzken az ≈ 4096, ters ≈ −4096 | **Bitti** (2026-12-08): WHO_AM_I = 0x68 (beklenen 0x70 değil; `PD_WHO_AM_I_EXPECTED` 0x68 yapıldı), düz az ort 4089, ters −4242; D2 pitch doğrudan, yaw çıkarımla doğrulandı (doğrudan kontrol M3'te); kanıt `docs/test_records/2026-12-08_imu_raw.txt` |
 | 5.6 | `tick_reg` | 10 s'de tam 2000 bildirim; GPIO23'te 100 Hz kare dalga | Bitti (5 × 10 s, hepsi CHECK=OK; `docs/test_records/2026-12-09_tick_reg.txt`) |
-| 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | Başlanmadı |
+| 5.7 | `button_reg` | Her basışta sayıcı 1'den fazla artıyor (debounce kanıtı) | **Bitti** (2026-12-09): RUE=1 RDE=0, REG CHECK=OK; zıplama 2 bırakmada (3 kenar/266 µs, 2 kenar/272 µs), en uzun 0.27 ms < 30 ms; kanıt `docs/test_records/2026-12-09_button_reg.txt` |
 | 5.8 | `tones` | Her ton duyuluyor; GPIO18'de frekans hedefin ±%5 içinde | Başlanmadı |
 | 5.9 | `wdt_test` | ~500 ms'de reset; yeni BOOT satırı watchdog'u gösteriyor | Başlanmadı |
 | 5.10 | `stream` | decode.py: ~24 000 çerçeve, 0 checksum hatası, kayıp < %0.1 | **Bitti** (2026-12-09): 23 938 çerçeve, 0 checksum, kayıp %0.067 (15'i EN reseti, gerçek 1), düz az ort 4093; kanıt `docs/test_records/2026-12-09_stream.txt` |
@@ -366,6 +369,83 @@ BOOT,0.1.0,POWERON,0x00
 **Bitti kriteri:** `# REG CHECK=OK`; her `# TICK SUM` satırında N = 2000 ± 1, MISS = 0, TO = 0 ve
 `# TICK CHECK=OK` (en kısa aralık ≥ 4800 µs, en uzun ≤ 5200 µs); en az 3 özet (30 s) art arda OK.
 Monitör çıktısı `docs/test_records/YYYY-MM-DD_tick_reg.txt`'ye yazılır.
+
+### 5.7 `button_reg`: kartta deneme
+
+`button` sürücüsü (`drivers/button.c`): GPIO4 register seviyesinde (`gpio_*`/`rtc_gpio_*` API'si yok).
+GPIO4 bir RTC pini (TOUCH_PAD0) olduğu için dahili pull-up IO_MUX'tan değil `RTC_IO_TOUCH_PAD0_REG`'den
+açılır: RUE = 1, RDE = 0 (RDE açılışta 1'dir, yani pin açılışta pull-down'dadır). Her iki kenarda kesme
+(`GPIO_PIN4_REG.INT_TYPE = 3`), INT_ENA = APP CPU (görev çekirdek 1'de). ISR IRAM'de: kendi status
+bitini temizler, kenar sayacını artırır, halka tampona (128 kayıt) `esp_timer_get_time()` ve seviyeyi
+yazar. Debounce yapılmaz; amaç zıplamayı görmek ve süresini ölçmektir.
+
+Derleme ve yükleme:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\button_reg build
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\button_reg -p COM9 flash
+```
+
+Monitör (kullanıcı kendi terminalinde; çıkış **Ctrl + ]**):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\button_reg -p COM9 monitor
+```
+
+Beklenen çıktı (ROM açılış metninden sonra, buton bırakılmışken; sayılar örnektir):
+
+```
+BOOT,0.1.0,POWERON,0x00
+# BTN INIT ESP_OK
+# BTN CFG PIN=4 PRESSED=0 CORE=1 BUF=128 QUIET_MS=200 TICK_HZ=1000
+# REG IO_MUX_GPIO4=0x00002A00 MCU_SEL=2 IE=1 PU=0 PD=0
+# REG RTC_TOUCH_PAD0=0x4A000000 RUE=1 RDE=0 MUX=0 XPD=0
+# REG GPIO_PIN4=0x00002180 INT_TYPE=3 INT_ENA=0x01 CORE=1
+# REG GPIO_ENABLE=0x........ b4=0
+# REG GPIO_IN=0x........ b4=1
+# REG CHECK=OK
+# BTN LEVEL=1 RELEASED
+# BTN 1 P EDGES=5 SPAN_US=1840          (basış)
+# BTN MAX_US=1840 LT30=1 DROP=0 TOTAL=5
+# BTN 2 R EDGES=1 SPAN_US=0             (bırakma)
+# BTN MAX_US=1840 LT30=1 DROP=0 TOTAL=6
+  ...
+# BTN CHECK BOUNCE_SEEN=1 MAX_SPAN_US=4210 UNDER_30MS=1   (her 20 grupta)
+# BTN SUM GROUPS=20 PR=20 TAPS=0 DROP=0
+```
+
+- `RTC_TOUCH_PAD0`: RUE (bit 27) = 1, RDE (bit 28) = 0, MUX (bit 19) = 0 (pad dijital GPIO'da).
+  Değerin geri kalanı (ör. DRV = 2, DAC = 4) varsayılandır. IO_MUX'taki `PU`/`PD` 0'dır: ESP32'de
+  RTC pinlerinde çekme dirençleri RTCIO'dan sürülür.
+- `# REG GPIO_IN ... b4=1` ve `# BTN LEVEL=1 RELEASED`: buton bırakılmışken pin yüksek. Kartta harici
+  pull-up yok ve RDE açılışta 1 olduğundan bu, RTCIO pull-up'ının gerçekten çektiğinin kanıtıdır.
+  Açılışta butonu basılı tutarsanız `LEVEL=0 PRESSED` görülür (CHECK yine OK).
+- `INT_ENA=0x01`: alan içi bit 0 = APP CPU kesmesi (register bit 13). `CORE=0` görülürse `0x04` olur.
+- Grup: ilk kenar grubu açar, son kenardan 200 ms sessizlik kapatır. Tür kararlı seviyeden çıkar:
+  `P` basış, `R` bırakma, `T` aynı seviyeye dönüş (200 ms'den kısa basış ya da gürültü). `T`
+  gruplarının süresi basılı tutma süresini de içerdiği için `MAX_US`/`BOUNCE_SEEN`'e girmez.
+- `EDGES` > 1 olan bir `P`/`R` grubu zıplamadır (bir basış + bırakma döngüsünde sayaç 2'den fazla
+  arttı). `SPAN_US` ilk ile son kenar arası (µs, zıplama süresi); temiz kenarda 0.
+- `LT30` / `UNDER_30MS`: en uzun P/R zıplaması `PD_DEBOUNCE_SAMPLES × PD_TICK_MS` = 30 ms altında mı.
+  `UNDER_30MS=NA`: henüz P/R grubu yok.
+- `DROP` > 0: 10 ms'lik boşaltma aralığında 128'den fazla kenar geldi (tampon taştı); `EDGES` yine
+  doğrudur ama `SPAN_US` eksik olabilir.
+
+Adımlar:
+
+1. Kart açılırken butona dokunmayın: `# REG CHECK=OK`, `RUE=1 RDE=0`, `b4=1`, `# BTN LEVEL=1 RELEASED`.
+2. Butona **20 kez** basın: her basışta butonu yaklaşık **0.5 s basılı tutun**, bıraktıktan sonra
+   **0.5 s bekleyin** (basış ve bırakma ayrı gruplara düşsün; 200 ms'den kısa dokunuş `T` olur).
+   Her basışta bir `P`, her bırakmada bir `R` satırı gelmeli.
+3. 20 grupta bir `# BTN CHECK ...` gelir; 20 basış = 40 grup = iki özet. İkinci özete kadar devam edin.
+4. İsteğe bağlı: birkaç hızlı ve sert basış/bırakma deneyin (zıplama genelde artar); açılışta basılı
+   tutup `LEVEL=0 PRESSED` görüldüğünü kontrol edin.
+
+**Bitti kriteri:** `# REG CHECK=OK` ve bırakılmışken `b4=1`; 20 basışta en az bir `P`/`R` grubunda
+`EDGES` > 1 (`BOUNCE_SEEN=1`); en uzun zıplama `MAX_SPAN_US` raporlanmış ve `UNDER_30MS` yazılmış
+(1 ise 30 ms debounce yeterli; 0 ise değer kaydedilir, `PD_DEBOUNCE_SAMPLES` değişikliği ekip
+onayıyla). Hiç zıplama görülmezse (`BOUNCE_SEEN=0`) bu da kaydedilir. Monitör çıktısı
+`docs/test_records/YYYY-MM-DD_button_reg.txt`'ye yazılır.
 
 ### 5.10 `stream`: kartta deneme
 

@@ -45,7 +45,9 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
   Kartta 50 s, 10 000 bildirim, 0 kaçan, aralık 5000 µs. TG0'da esp_timer (LAC) ve TWDT (MWDT) ile paylaşım: yalnızca INT_ENA/INT_CLR.
 - Adım 5.10 `stream` bitti: Protokol Sürüm 3 (flags bit 5 = sensör okunamadı), `uart_link_write_bytes`, LOG modunda 200 Hz
   ham çerçeve. 2 dk kayıt: 23 938 çerçeve, 0 checksum, kayıp %0.067. İlk gerçek veri.
-- Sıradaki işler: kartlı işler 5.7 `button_reg`, 5.8 `tones`, 5.9 `wdt_test`.
+- Adım 5.7 `button_reg` bitti: register seviyesinde `button` (GPIO4 pull-up RTCIO TOUCH_PAD0 RUE/RDE ile, IO_MUX değil;
+  her iki kenar). En uzun zıplama 0.27 ms, 30 ms debounce güvenli. Ürün ISR'ı yalnızca bayrak kaldıracak.
+- Sıradaki işler: kartlı işler 5.8 `tones`, 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.
 

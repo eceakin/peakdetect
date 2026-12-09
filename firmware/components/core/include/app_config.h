@@ -33,6 +33,9 @@
 #define PD_LONG_PRESS_MS 1000
 #define PD_LONG_PRESS_TICKS PD_MS_TO_TICKS(PD_LONG_PRESS_MS) /* 200 */
 
+/* button sürücüsü: ISR'in kenar zamanlarını yazdığı halka tampon (görev 2026-12-09_bringup-button_reg) */
+#define PD_BUTTON_EDGE_BUF_LEN 128 /* kenar kaydı, adet; 2'nin kuvveti (indeks maskeyle sarar). Yalnızca bring-up (5.7 zıplama ölçümü): ürün ISR'ı yalnızca bayrak kaldırır (görev 2026-12-09_bringup-button_reg D4) */
+
 /* timebase sürücüsü: TG0 Timer 0, 200 Hz örnekleme tiki (öneri Bölüm 13, register tablosu) */
 #define PD_APB_CLK_MHZ 80      /* MHz, APB saati (TG0 zamanlayıcılarının kaynağı) */
 #define PD_TIMEBASE_DIVIDER 80 /* TIMG0_T0CONFIG.DIVIDER: 80 MHz / 80 = 1 MHz sayım (1 sayım = 1 µs) */
@@ -137,6 +140,10 @@
 #if PD_TIMEBASE_DIVIDER < 2 || PD_TIMEBASE_DIVIDER > 65536 || \
     ((PD_APB_CLK_MHZ * PD_TICK_MS * 1000) % PD_TIMEBASE_DIVIDER) != 0
 #error "app_config.h: PD_TIMEBASE_DIVIDER 2..65536 olmalı ve alarm sayımını tam bölmeli"
+#endif
+
+#if PD_BUTTON_EDGE_BUF_LEN < 2 || (PD_BUTTON_EDGE_BUF_LEN & (PD_BUTTON_EDGE_BUF_LEN - 1)) != 0
+#error "app_config.h: PD_BUTTON_EDGE_BUF_LEN 2'nin kuvveti olmalı (button.c halka tamponu)"
 #endif
 
 #if PD_FRAME_LEN != 16
