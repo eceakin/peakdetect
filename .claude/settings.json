@@ -30,16 +30,20 @@
       "PowerShell(python -m unittest *)",
       "PowerShell(node --test *)",
       "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File tools\\idf.ps1 build*)",
-      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File tools\\gemini_review.ps1 *)"
-    ],
-    "ask": [
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File tools\\gemini_review.ps1 *)",
       "Bash(git commit *)",
       "Bash(git push *)",
+      "Bash(git show *)",
+      "Bash(git fetch *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(git show *)",
+      "PowerShell(git fetch *)"
+    ],
+    "ask": [
       "Bash(git merge *)",
       "Bash(git reset *)",
       "Bash(*flash*)",
-      "PowerShell(git commit *)",
-      "PowerShell(git push *)",
       "PowerShell(git merge *)",
       "PowerShell(git reset *)",
       "PowerShell(*flash*)"
