@@ -1,0 +1,155 @@
+PeakDetect - Test kaydı: Adım 5.7 bring-up, button_reg
+======================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın kaydetti)
+Dal        : bringup/button_reg
+Görev      : docs/gorevler/2026-12-09_bringup-button_reg.md
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), buton GPIO4 -> GND, harici pull-up yok, port COM9
+ESP-IDF    : v5.5.6
+Ayar       : CONFIG_FREERTOS_HZ=1000, log NONE
+
+Bitti kriteri (yol haritası 5.7 + görev isteği)
+-----------------------------------------------
+20 basışta en az birinde sayaç 2'den fazla artıyor (zıplama görüldü); en uzun zıplama süresi raporlanıyor
+ve 30 ms'nin (PD_DEBOUNCE_SAMPLES × PD_TICK_MS) altında olup olmadığı yazılıyor.
+
+Komutlar (normal PowerShell, depo kökü)
+---------------------------------------
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\idf.ps1 -C bringup\button_reg -p COM9 flash monitor
+
+Sonuç özeti
+-----------
+- Register'lar: IO_MUX_GPIO4 MCU_SEL=2 IE=1 PU=0 PD=0; RTC_TOUCH_PAD0 RUE=1 RDE=0 MUX=0;
+  GPIO_PIN4 INT_TYPE=3 (her iki kenar) INT_ENA=0x01 (APP CPU, çekirdek 1); GPIO_ENABLE b4=0;
+  GPIO_IN b4=1 (bırakılmışken yüksek)                                -> REG CHECK=OK
+- Pull-up kanıtı: harici pull-up yok ve RDE açılışta 1; bırakılmış pin 1 okunuyor (BTN LEVEL=1 RELEASED),
+  yani çekme RTCIO TOUCH_PAD0 RUE ile gerçekten açık.
+- İlk 20 grup (10 basış-bırakma): zıplama yok, her grup 1 kenar     -> 1. özet BOUNCE_SEEN=0
+- 40 gruba kadar: 2 bırakmada zıplama: grup 22 R 3 kenar / 266 µs, grup 34 R 2 kenar / 272 µs
+                                                                   -> 2. özet BOUNCE_SEEN=1 MAX_SPAN_US=272 UNDER_30MS=1
+- En uzun zıplama 0.27 ms; 30 ms debounce'un ~110 katı pay           -> 30 ms seçimi güvenli
+- T grupları (23, 30, 31, 32, 35, 38, 41, 44, 47): 200 ms'den kısa hızlı dokunuşlar; süreleri basılı tutmayı
+  içerdiği için zıplama istatistiğine girmez (görev D6).
+- DROP=0 (halka tampon taşmadı).
+- Not: grup 27 satırının başındaki 64 bozuk karakter 5.4'teki monitör kusurunun aynısı (esp-idf-monitor
+  tarafı); 5.10'da ham verinin temiz olduğu gösterildi. Satırın kendisi ("BTN 27 R EDGES=1 SPAN_US=0") sağlam.
+
+SONUÇ: GEÇTİ
+
+Ekip kararları (görev bölüm 8)
+------------------------------
+D1 onay (öneri Bölüm 13 pull-up satırı raporda RTCIO olarak düzeltilecek); D2 ürün sürücüsünde de her iki kenar
+(bırakma kısa/uzun basış için gerekli, debounce 200 Hz seviye örneklemesiyle); D4 yalnızca bring-up için,
+ürün ISR'ı yalnızca bayrak kaldıracak; D5, D6 onay. LED pinlerinde RDE açık kalması not olarak kalır.
+
+Ham çıktı (monitör; grup 27'deki 64 bozuk karakter <64 bozuk karakter> olarak yazıldı)
+------------------------------------------------------------------------------------
+BOOT,0.1.0,POWERON,0x00
+# BTN INIT ESP_OK
+# REG IO_MUX_GPIO4=0x00002A00 MCU_SEL=2 IE=1 PU=0 PD=0
+# REG RTC_TOUCH_PAD0=0x4A000000 RUE=1 RDE=0 MUX=0 XPD=0
+# REG GPIO_PIN4=0x00002180 INT_TYPE=3 INT_ENA=0x01 CORE=1
+# REG GPIO_ENABLE=0x00000F80 b4=0
+# REG GPIO_IN=0x0060CE39 b4=1
+# REG CHECK=OK
+# BTN LEVEL=1 RELEASED
+# BTN 1 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=1
+# BTN 2 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=2
+# BTN 3 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=3
+# BTN 4 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=4
+# BTN 5 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=5
+# BTN 6 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=6
+# BTN 7 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=7
+# BTN 8 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=8
+# BTN 9 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=9
+# BTN 10 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=10
+# BTN 11 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=11
+# BTN 12 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=12
+# BTN 13 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=13
+# BTN 14 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=14
+# BTN 15 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=15
+# BTN 16 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=16
+# BTN 17 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=17
+# BTN 18 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=18
+# BTN 19 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=19
+# BTN 20 R EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=20
+# BTN CHECK BOUNCE_SEEN=0 MAX_SPAN_US=0 UNDER_30MS=1
+# BTN SUM GROUPS=20 PR=20 TAPS=0 DROP=0
+# BTN 21 P EDGES=1 SPAN_US=0
+# BTN MAX_US=0 LT30=1 DROP=0 TOTAL=21
+# BTN 22 R EDGES=3 SPAN_US=266
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=24
+# BTN 23 T EDGES=2 SPAN_US=200537
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=26
+# BTN 24 P EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=27
+# BTN 25 R EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=28
+# BTN 26 P EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=29
+<64 bozuk karakter>BTN 27 R EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=30
+# BTN 28 P EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=31
+# BTN 29 R EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=32
+# BTN 30 T EDGES=2 SPAN_US=186291
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=34
+# BTN 31 T EDGES=2 SPAN_US=161248
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=36
+# BTN 32 T EDGES=3 SPAN_US=192624
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=39
+# BTN 33 P EDGES=1 SPAN_US=0
+# BTN MAX_US=266 LT30=1 DROP=0 TOTAL=40
+# BTN 34 R EDGES=2 SPAN_US=272
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=42
+# BTN 35 T EDGES=2 SPAN_US=172286
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=44
+# BTN 36 P EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=45
+# BTN 37 R EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=46
+# BTN 38 T EDGES=2 SPAN_US=167913
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=48
+# BTN 39 P EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=49
+# BTN 40 R EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=50
+# BTN CHECK BOUNCE_SEEN=1 MAX_SPAN_US=272 UNDER_30MS=1
+# BTN SUM GROUPS=40 PR=34 TAPS=6 DROP=0
+# BTN 41 T EDGES=2 SPAN_US=189910
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=52
+# BTN 42 P EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=53
+# BTN 43 R EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=54
+# BTN 44 T EDGES=3 SPAN_US=189759
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=57
+# BTN 45 P EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=58
+# BTN 46 R EDGES=1 SPAN_US=0
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=59
+# BTN 47 T EDGES=2 SPAN_US=191323
+# BTN MAX_US=272 LT30=1 DROP=0 TOTAL=61
+# BTN 48 P EDGES=1 SPAN_US=0
