@@ -1,0 +1,42 @@
+PeakDetect - Test kaydı: Ekran oyunu + kart entegrasyonu (4.3 / M3 v0.1)
+========================================================================
+
+Tarih      : 2026-12-09
+Testi yapan: ekip (Ece Akın)
+Kart       : ESP32-WROOM-32 DevKit (DevKitC tipi), MPU-6050 (I2C GPIO21/22, 0x68),
+             LED'ler GPIO25/26/27/2, buzzer GPIO18, buton GPIO4 -> GND, port COM9
+ESP-IDF    : v5.5.6
+Firmware   : 0.1.0 (ana firmware 4.1b: app_mode + sampling_task + açılışta otomatik kalibrasyon)
+Oyun       : game/ (Web Serial 115200 baud, aim_map.js kazanç = 12 px/°)
+
+Bitti kriteri (M3 / v0.1 - 4.3)
+-------------------------------
+- Oyun tarayıcıda Web Serial ile karta bağlanıyor (115200 baud).
+- AIM akışı nişangahı hareket ettiriyor; yaw ve pitch eksen yönleri ile kazanç (12 px/°)
+  gerçek kartla doğrulanıyor.
+- Karttan gelen EVT satırları nişangahın bulunduğu konumda ilgili büyüyü tetikliyor.
+- Hareket tanıma kalitesi not alınıyor (eşik ayarı Adım 8 / M4 kapsamındadır).
+
+Gözlemler ve değerlendirme
+--------------------------
+1. Web Serial bağlantısı: GEÇTİ
+   - Oyun Web Serial üzerinden karta sorunsuz bağlandı ve canlı AIM/EVT akışını aldı.
+
+2. Nişangah yönleri (AIM -> ekran) ve kazanç: GEÇTİ
+   - Yaw yönü  : Doğrudan doğrulandı (kartı sağa çevirince nişangah sağa, sola çevirince sola).
+   - Pitch yönü: Doğrudan doğrulandı (kartı yukarı eğince nişangah yukarı, aşağı eğince aşağı).
+   - Kazanç    : Varsayılan 12 px/° uygun bulundu.
+
+3. Büyü atışı (EVT -> oyun): GEÇTİ
+   - Tanınan hareketlerle tetiklenen büyüler nişangahın bulunduğu noktaya gidiyor.
+
+4. Hareket tanıma (bilinen kısıt, Adım 8 / M4):
+   - WEB : İyi tanınıyor.
+   - ICE : Zor tanınıyor.
+   - FIRE: Hiç çıkmadı.
+   - Neden: Eşikler henüz başlangıç tahmini ve test sırasında kart bilekte değil (elde).
+     Eşik ve eksen kalibrasyonu Adım 8'de (M4) gerçek bilek kayıtlarıyla ayarlanacak.
+
+Bitti kriteri sağlandı: EVET (M3 v0.1: oyun karttan bağlanıyor, nişan ve büyü akışı doğrulandı;
+                        tanıma eşikleri Adım 8 / M4'te ayarlanacak).
+SONUÇ: GEÇTİ (M3 v0.1)
