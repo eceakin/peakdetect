@@ -259,14 +259,14 @@ function spawnEnemy(state, forcedType = null) {
   });
 }
 
-function findClosestTarget(state, targetType) {
+function findClosestTarget(state, targetType, aimX, aimY) {
   let bestIndex = -1;
   let bestDist = Infinity;
 
   for (let i = 0; i < state.enemies.length; i += 1) {
     const enemy = state.enemies[i];
     if (enemy.type !== targetType) continue;
-    const d = dist(state.aim.x, state.aim.y, enemy.x, enemy.y);
+    const d = dist(aimX, aimY, enemy.x, enemy.y);
     if (d <= AIM_ASSIST_RADIUS && d < bestDist) {
       bestDist = d;
       bestIndex = i;
@@ -276,7 +276,11 @@ function findClosestTarget(state, targetType) {
   return bestIndex;
 }
 
-function castSpell(state, gesture) {
+function castSpell(state, spell) {
+  const gesture = typeof spell === 'string' ? spell : spell?.gesture;
+  const aimX = typeof spell === 'object' && Number.isFinite(spell.x) ? spell.x : state.aim.x;
+  const aimY = typeof spell === 'object' && Number.isFinite(spell.y) ? spell.y : state.aim.y;
+
   if (state.cooldownMs > 0) return false;
   if (
     gesture !== SPELL_TYPES.WEB &&
@@ -306,7 +310,7 @@ function castSpell(state, gesture) {
   }
 
   const expectedType = gesture === SPELL_TYPES.WEB ? ENEMY_TYPES.SPIDER : ENEMY_TYPES.GOLEM;
-  const targetIdx = findClosestTarget(state, expectedType);
+  const targetIdx = findClosestTarget(state, expectedType, aimX, aimY);
 
   if (targetIdx >= 0) {
     const target = state.enemies[targetIdx];
@@ -331,8 +335,8 @@ function castSpell(state, gesture) {
       gesture,
       startX: state.player.x,
       startY: state.player.y,
-      targetX: state.aim.x,
-      targetY: state.aim.y,
+      targetX: aimX,
+      targetY: aimY,
       ageMs: 0,
       flightMs: SPELL_FLIGHT_MS,
       burstMs: SPELL_BURST_MS,
@@ -634,7 +638,9 @@ export function update(state, dt_ms, events = []) {
       state.aim.x = clamp(ev.x, 0, state.width);
       state.aim.y = clamp(ev.y, 0, state.height);
     } else if (ev.type === 'spell') {
-      pendingSpells.push(ev.gesture);
+      const x = Number.isFinite(ev.x) ? clamp(ev.x, 0, state.width) : state.aim.x;
+      const y = Number.isFinite(ev.y) ? clamp(ev.y, 0, state.height) : state.aim.y;
+      pendingSpells.push({ gesture: ev.gesture, x, y });
     }
   }
 
