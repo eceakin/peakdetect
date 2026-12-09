@@ -47,7 +47,10 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
   ham çerçeve. 2 dk kayıt: 23 938 çerçeve, 0 checksum, kayıp %0.067. İlk gerçek veri.
 - Adım 5.7 `button_reg` bitti: register seviyesinde `button` (GPIO4 pull-up RTCIO TOUCH_PAD0 RUE/RDE ile, IO_MUX değil;
   her iki kenar). En uzun zıplama 0.27 ms, 30 ms debounce güvenli. Ürün ISR'ı yalnızca bayrak kaldıracak.
-- Sıradaki işler: kartlı işler 5.8 `tones`, 5.9 `wdt_test`.
+- Adım 5.8 `tones` bitti: register seviyesinde `buzzer` (LEDC LSTIMER0 + LSCH0, 10 bit, 10.8 DIV_NUM, %50 duty,
+  GPIO18 matris `LEDC_LS_SIG_OUT0_IDX`). PCNT ile 500..2400 Hz'in 6'sı da sapma `+0.00%` ölçüldü ve kulakla duyuldu.
+- `calibration` core modülü eklendi (21 test); servis katmanı (NVS, CAL satırı, desen) sonra.
+- Sıradaki işler: kartlı iş 5.9 `wdt_test`.
   Ekran oyunu (`game/`) ve core dalları (`calibration`, `event_reporter`) bunlardan sonra.
 - Bu bölümü her kilometre taşında güncelleyin.
 
