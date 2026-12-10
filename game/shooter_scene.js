@@ -6,7 +6,23 @@ import { renderScene } from './render.js';
 import { createChooser, chooserHandle, createGameOverLayout } from './menu_logic.js';
 
 const SHOOTER_HINT =
-  'Fare/kart: nişan · 1: WEB (Örümcek) · 2: ICE (Büyücü) · 3: FIRE (Golem) · Space: ortala · Esc: menü';
+  '1 WEB (Örümcek) · 2 ICE (Büyücü) · 3 FIRE (Golem) · Space ortala · Esc menü';
+const SHOOTER_BEST_KEY = 'peakdetect.webshooter.best';
+
+function saveShooterBestScore(score) {
+  try {
+    const storage = typeof globalThis.localStorage !== 'undefined' ? globalThis.localStorage : null;
+    if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
+      return;
+    }
+    const prev = Number.parseInt(storage.getItem(SHOOTER_BEST_KEY), 10) || 0;
+    if (score > prev) {
+      storage.setItem(SHOOTER_BEST_KEY, String(Math.floor(score)));
+    }
+  } catch {
+    // localStorage erisim hatasi yutulur
+  }
+}
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -31,25 +47,33 @@ function drawGameOverButtons(ctx, chooser, aim) {
     const { x, y, w, h } = item.rect;
     const isFocused = i === chooser.focusedIndex;
     const isHovered = i === chooser.hoveredIndex;
+    const accent = isHovered ? '#ffd23f' : '#39ff88';
 
-    drawRoundedRect(ctx, x, y, w, h, 10);
-    ctx.fillStyle = isHovered ? '#1e3a8a' : isFocused ? '#1e293b' : '#0f172a';
+    ctx.save();
+    if (isFocused) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 18;
+    }
+    drawRoundedRect(ctx, x, y, w, h, 12);
+    ctx.fillStyle = 'rgba(18, 6, 55, 0.88)';
     ctx.fill();
-
-    ctx.lineWidth = isFocused ? 2.5 : 1.5;
-    ctx.strokeStyle = isHovered ? '#facc15' : isFocused ? '#38bdf8' : '#475569';
+    ctx.lineWidth = isFocused ? 2.2 : 1.6;
+    ctx.strokeStyle = isFocused ? accent : '#3b2a7a';
     ctx.stroke();
+    ctx.restore();
 
-    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.font = '700 17px Rajdhani, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isFocused ? '#f8fafc' : '#cbd5e1';
+    ctx.fillStyle = isFocused ? '#ffffff' : '#b9b0e6';
     ctx.fillText(item.label, x + w / 2, y + h / 2 + 1);
   }
 
   // Oyun bitti katmani ustunde nisangah (kart/fare ile dugme secimi icin)
   ctx.translate(aim.x, aim.y);
-  ctx.strokeStyle = '#f8fafc';
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = '#e9e4ff';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -66,7 +90,8 @@ function drawGameOverButtons(ctx, chooser, aim) {
   ctx.lineTo(0, 17);
   ctx.stroke();
 
-  ctx.fillStyle = '#facc15';
+  ctx.shadowColor = '#ffd23f';
+  ctx.fillStyle = '#ffd23f';
   ctx.beginPath();
   ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
   ctx.fill();
@@ -178,6 +203,10 @@ export function createShooterScene() {
     const events = pendingEvents.splice(0, pendingEvents.length);
     update(state, dtMs, events);
     tickEffects(dtMs);
+
+    if (state.score > 0) {
+      saveShooterBestScore(state.score);
+    }
 
     if (!wasGameOver && state.gameOver) {
       wasGameOver = true;

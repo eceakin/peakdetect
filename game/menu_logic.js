@@ -1,10 +1,10 @@
 // menu_logic.js - Saf secici (menu ve oyun bitti ekranlari icin) ve yerlesim hesaplayici.
 // DOM/Canvas bagimliligi yoktur; Node.js ile dogrudan test edilir.
 
-export const MENU_CARD_WIDTH = 340;       // px - menu karti genisligi
-export const MENU_CARD_HEIGHT = 250;      // px - menu karti yuksekligi
+export const MENU_CARD_WIDTH = 320;       // px - menu karti genisligi
+export const MENU_CARD_HEIGHT = 274;      // px - menu karti yuksekligi
 export const MENU_CARD_GAP = 48;          // px - iki menu karti arasi bosluk
-export const MENU_CARD_Y_OFFSET = 18;     // px - menu kartlarinin dikey merkezden kaymasi
+export const MENU_CARD_Y_OFFSET = 14;     // px - menu kartlarinin dikey merkezden kaymasi
 
 export const GAMEOVER_BTN_WIDTH = 210;    // px - oyun bitti dugmesi genisligi
 export const GAMEOVER_BTN_HEIGHT = 52;    // px - oyun bitti dugmesi yuksekligi
@@ -140,17 +140,17 @@ export function createMenuLayout(width, height) {
     {
       id: 'shooter',
       title: 'Web Shooter',
-      subtitle: 'WEB · ICE · FIRE büyüleriyle dalgaları durdur',
+      subtitle: 'Ağ · Buz · Ateş ile dalgaları durdur',
       keyLabel: '1',
-      accent: '#22c55e',
+      accent: '#39ff88',
       rect: { x: startX, y, w: MENU_CARD_WIDTH, h: MENU_CARD_HEIGHT },
     },
     {
       id: 'fruit',
       title: 'Peak Slice',
-      subtitle: 'Fırlayan meyveleri hızlı süpürmeyle kes',
+      subtitle: 'Meyveleri hızlı süpürmeyle kes',
       keyLabel: '2',
-      accent: '#38bdf8',
+      accent: '#ff9f1c',
       rect: {
         x: startX + MENU_CARD_WIDTH + MENU_CARD_GAP,
         y,
