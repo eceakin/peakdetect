@@ -261,8 +261,10 @@ function drawCrosshair(ctx, aim) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Dis halka
-  ctx.strokeStyle = '#f8fafc';
+  // Dis halka (neon-green Web Shooter vurgusu)
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = '#e9e4ff';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.arc(0, 0, 14, 0, Math.PI * 2);
@@ -281,9 +283,11 @@ function drawCrosshair(ctx, aim) {
   ctx.stroke();
 
   // Merkez noktasi
-  ctx.fillStyle = '#facc15';
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = '#ffd23f';
   ctx.beginPath();
-  ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -298,12 +302,14 @@ function drawHeart(ctx, x, y, size, filled) {
   ctx.closePath();
 
   if (filled) {
-    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ff4d6d';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#ff4d6d';
     ctx.fill();
   } else {
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.fillStyle = 'rgba(185, 176, 230, 0.14)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+    ctx.strokeStyle = 'rgba(255, 77, 109, 0.45)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -316,69 +322,77 @@ function drawHud(ctx, state) {
   ctx.save();
 
   // Sol ust: Canlar
-  ctx.font = 'bold 12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
   ctx.textAlign = 'left';
-  ctx.fillText('CAN', 18, 22);
+  ctx.fillText('CAN', 20, 22);
   for (let i = 0; i < state.maxLives; i += 1) {
-    drawHeart(ctx, 26 + i * 26, 40, 11, i < state.lives);
+    drawHeart(ctx, 28 + i * 26, 40, 11, i < state.lives);
   }
 
-  // Orta ust: Dalga
+  // Orta ust: Dalga + oyun adi
   ctx.textAlign = 'center';
-  ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillStyle = '#f8fafc';
+  ctx.font = '400 18px Audiowide, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = 10;
   ctx.fillText(`DALGA ${state.wave}`, width / 2, 28);
+  ctx.shadowBlur = 0;
 
   const remaining = Math.max(0, state.waveTarget - state.waveSpawned) + state.enemies.length;
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText(`Kalan düşman: ${remaining}`, width / 2, 46);
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
+  ctx.fillText(`WEB SHOOTER · Kalan: ${remaining}`, width / 2, 46);
 
-  // Sag ust: Skor
+  // Sag ust: Skor (sag ustteki HTML baglanti rozetinin altinda)
   ctx.textAlign = 'right';
-  ctx.font = 'bold 12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('SKOR', width - 18, 22);
-  ctx.font = 'bold 22px ui-monospace, monospace';
-  ctx.fillStyle = '#facc15';
-  ctx.fillText(String(state.score).padStart(5, '0'), width - 18, 46);
+  ctx.font = '700 12px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
+  ctx.fillText('SKOR', width - 20, 62);
+  ctx.font = '400 24px Audiowide, sans-serif';
+  ctx.fillStyle = '#ffd23f';
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 12;
+  ctx.fillText(String(state.score).padStart(5, '0'), width - 20, 88);
+  ctx.shadowBlur = 0;
 
   // Sol alt: 500 ms bekleme cubugu
-  const barX = 18;
+  const barX = 20;
   const barY = height - 30;
-  const barW = 160;
+  const barW = 168;
   const barH = 12;
   const readyRatio = 1 - Math.min(1, state.cooldownMs / state.cooldownDurationMs);
   const isReady = state.cooldownMs <= 0;
 
   ctx.textAlign = 'left';
-  ctx.font = 'bold 11px system-ui, sans-serif';
-  ctx.fillStyle = isReady ? '#4ade80' : '#fbbf24';
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = isReady ? '#39ff88' : '#ffd23f';
   ctx.fillText(isReady ? 'BÜYÜ HAZIR' : `BEKLEME (${Math.ceil(state.cooldownMs)} ms)`, barX, barY - 6);
 
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1.2;
+  ctx.fillStyle = 'rgba(18, 6, 55, 0.85)';
+  ctx.strokeStyle = isReady ? '#39ff88' : '#3b2a7a';
+  ctx.lineWidth = 1.4;
   ctx.fillRect(barX, barY, barW, barH);
   ctx.strokeRect(barX, barY, barW, barH);
 
-  ctx.fillStyle = isReady ? '#22c55e' : '#f59e0b';
+  ctx.fillStyle = isReady ? '#39ff88' : '#ffd23f';
   ctx.fillRect(barX + 1, barY + 1, Math.max(0, (barW - 2) * readyRatio), barH - 2);
 
   // Sag alt: Kisa dusman-buyu ozeti
   ctx.textAlign = 'right';
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('Örümcek → 1:WEB   ·   Büyücü → 2:ICE   ·   Golem → 3:FIRE', width - 18, height - 19);
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = '#a99fdc';
+  ctx.fillText('Örümcek → 1:WEB   ·   Büyücü → 2:ICE   ·   Golem → 3:FIRE', width - 20, height - 19);
 
   // Yeni dalga basligi (kisa sureli)
   if (state.waveBannerMs > 0 && !state.gameOver) {
     const alpha = Math.min(1, state.waveBannerMs / (WAVE_BANNER_MS * 0.4));
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 34px system-ui, sans-serif';
-    ctx.fillStyle = '#f8fafc';
+    ctx.font = '400 36px Audiowide, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#39ff88';
+    ctx.shadowBlur = 18;
     ctx.fillText(`DALGA ${state.wave}`, width / 2, height * 0.34);
   }
 
@@ -389,7 +403,7 @@ function drawDamageFlash(ctx, state) {
   if (state.damageFlashMs <= 0) return;
   const alpha = 0.28 * (state.damageFlashMs / DAMAGE_FLASH_MS);
   ctx.save();
-  ctx.fillStyle = `rgba(239, 68, 68, ${alpha})`;
+  ctx.fillStyle = `rgba(255, 77, 109, ${alpha})`;
   ctx.fillRect(0, 0, state.width, state.height);
   ctx.restore();
 }
@@ -399,21 +413,24 @@ function drawGameOver(ctx, state) {
   const { width, height } = state;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+  ctx.fillStyle = 'rgba(5, 1, 15, 0.84)';
   ctx.fillRect(0, 0, width, height);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ef4444';
-  ctx.font = 'bold 46px system-ui, sans-serif';
-  ctx.fillText('OYUN BİTTİ', width / 2, height / 2 - 36);
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#ff2bd6';
+  ctx.shadowBlur = 24;
+  ctx.font = '400 46px Audiowide, sans-serif';
+  ctx.fillText('OYUN BİTTİ', width / 2, height / 2 - 42);
+  ctx.shadowBlur = 0;
 
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 20px system-ui, sans-serif';
-  ctx.fillText(`Skor: ${state.score}   ·   Dalga: ${state.wave}`, width / 2, height / 2 + 8);
+  ctx.fillStyle = '#ffd23f';
+  ctx.font = '400 20px Audiowide, sans-serif';
+  ctx.fillText(`SKOR: ${state.score}   ·   DALGA: ${state.wave}`, width / 2, height / 2 + 8);
 
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '16px system-ui, sans-serif';
-  ctx.fillText("Yeniden başlatmak için Enter'a basın", width / 2, height / 2 + 48);
+  ctx.fillStyle = '#b9b0e6';
+  ctx.font = '500 16px Rajdhani, sans-serif';
+  ctx.fillText('Tekrar oynamak için Enter · Menü için Esc', width / 2, height / 2 + 44);
   ctx.restore();
 }
 

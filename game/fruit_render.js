@@ -469,42 +469,54 @@ function makeOffscreen(w, h) {
 }
 
 function paintBackground(bctx, width, height) {
-  // Koyu gece mavisi dikey degrade
-  const grad = bctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, '#071024');
-  grad.addColorStop(0.55, '#0b1836');
-  grad.addColorStop(1, '#102145');
-  bctx.fillStyle = grad;
-  bctx.fillRect(0, 0, width, height);
-
-  // Merkezde cok hafif atmosferik parlaklik
-  const glow = bctx.createRadialGradient(
+  // Neon Arcade radyal zemin (neon-arcade.md §2)
+  const bg = bctx.createRadialGradient(
     width * 0.5,
-    height * 0.42,
+    height * 0.3,
     20,
     width * 0.5,
-    height * 0.42,
-    Math.max(width, height) * 0.65,
+    height * 0.3,
+    Math.max(width, height) * 0.78,
   );
-  glow.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
-  glow.addColorStop(1, 'rgba(2, 6, 23, 0.25)');
-  bctx.fillStyle = glow;
+  bg.addColorStop(0, '#2a0b5e');
+  bg.addColorStop(0.55, '#0b0326');
+  bg.addColorStop(1, '#05010f');
+  bctx.fillStyle = bg;
   bctx.fillRect(0, 0, width, height);
 
-  // Hafif capraz baklava/izgara deseni
-  bctx.strokeStyle = 'rgba(148, 163, 184, 0.055)';
-  bctx.lineWidth = 1;
+  // Oyun icinde cok soluk (%15) alt perspektif izgara (meyveler one ciksin)
+  const horizonY = height - 110;
+  bctx.save();
   bctx.beginPath();
-  for (let x = -height; x < width + height; x += BG_PATTERN_STEP_PX) {
-    bctx.moveTo(x, 0);
-    bctx.lineTo(x + height, height);
-    bctx.moveTo(x + height, 0);
-    bctx.lineTo(x, height);
-  }
-  bctx.stroke();
+  bctx.rect(0, horizonY, width, height - horizonY);
+  bctx.clip();
 
-  // Alt kenarda ince ufuk cizgisi
-  bctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+  const hLines = 7;
+  for (let i = 1; i <= hLines; i += 1) {
+    const t = i / hLines;
+    const y = horizonY + t * t * (height - horizonY);
+    bctx.strokeStyle = `rgba(255, 43, 214, ${(0.04 + 0.12 * t).toFixed(3)})`;
+    bctx.lineWidth = 1;
+    bctx.beginPath();
+    bctx.moveTo(0, y);
+    bctx.lineTo(width, y);
+    bctx.stroke();
+  }
+
+  const vanishX = width * 0.5;
+  for (let i = -12; i <= 12; i += 1) {
+    const alpha = Math.max(0.03, 0.14 - Math.abs(i) * 0.008);
+    bctx.strokeStyle = `rgba(34, 230, 255, ${alpha.toFixed(3)})`;
+    bctx.lineWidth = 1;
+    bctx.beginPath();
+    bctx.moveTo(vanishX + i * 16, horizonY);
+    bctx.lineTo(vanishX + i * 74, height);
+    bctx.stroke();
+  }
+  bctx.restore();
+
+  // Alt kenarda ince turuncu vurgu cizgisi (Peak Slice vurgusu)
+  bctx.strokeStyle = 'rgba(255, 159, 28, 0.22)';
   bctx.lineWidth = 1.5;
   bctx.beginPath();
   bctx.moveTo(0, height - 2);
@@ -935,12 +947,14 @@ function drawComboPopups(ctx, popups) {
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.font = '400 24px Audiowide, sans-serif';
     ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+    ctx.strokeStyle = 'rgba(11, 3, 38, 0.9)';
     const label = `+${p.count} KOMBO`;
     ctx.strokeText(label, p.x, p.y);
-    ctx.fillStyle = '#fde047';
+    ctx.shadowColor = '#ff9f1c';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#ffd23f';
     ctx.fillText(label, p.x, p.y);
     ctx.restore();
   }
@@ -988,7 +1002,9 @@ function drawSmallCrosshair(ctx, aim) {
   ctx.save();
   ctx.translate(aim.x, aim.y);
 
-  ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
+  ctx.shadowColor = '#ff9f1c';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = 'rgba(233, 228, 255, 0.92)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.arc(0, 0, CROSSHAIR_RADIUS_PX, 0, TWO_PI);
@@ -1005,9 +1021,10 @@ function drawSmallCrosshair(ctx, aim) {
   ctx.lineTo(0, 14);
   ctx.stroke();
 
-  ctx.fillStyle = '#38bdf8';
+  ctx.shadowColor = '#22e6ff';
+  ctx.fillStyle = '#22e6ff';
   ctx.beginPath();
-  ctx.arc(0, 0, 2.2, 0, TWO_PI);
+  ctx.arc(0, 0, 2.4, 0, TWO_PI);
   ctx.fill();
 
   ctx.restore();
@@ -1023,12 +1040,14 @@ function drawHeart(ctx, x, y, size, filled) {
   ctx.closePath();
 
   if (filled) {
-    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ff4d6d';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#ff4d6d';
     ctx.fill();
   } else {
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.fillStyle = 'rgba(185, 176, 230, 0.14)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+    ctx.strokeStyle = 'rgba(255, 77, 109, 0.45)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -1040,37 +1059,43 @@ function drawHud(ctx, state, bestScore) {
   ctx.save();
 
   // Sol ust: 5 kalp
-  ctx.font = 'bold 12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
   ctx.textAlign = 'left';
-  ctx.fillText('CAN', 18, 22);
+  ctx.fillText('CAN', 20, 22);
   for (let i = 0; i < state.maxLives; i += 1) {
-    drawHeart(ctx, 26 + i * 24, 40, 10, i < state.lives);
+    drawHeart(ctx, 28 + i * 24, 40, 10, i < state.lives);
   }
 
-  // Orta ust: Seviye
+  // Orta ust: Seviye + oyun adi (turuncu vurgu)
   ctx.textAlign = 'center';
-  ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillStyle = '#f8fafc';
+  ctx.font = '400 18px Audiowide, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#ff9f1c';
+  ctx.shadowBlur = 10;
   ctx.fillText(`SEVİYE ${state.level}`, width / 2, 28);
+  ctx.shadowBlur = 0;
 
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = '#ff9f1c';
   ctx.fillText('PEAK SLICE', width / 2, 46);
 
-  // Sag ust: Skor + En yuksek skor
+  // Sag ust: Skor + En yuksek skor (sag ustteki HTML baglanti rozetinin altinda)
   ctx.textAlign = 'right';
-  ctx.font = 'bold 12px system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('SKOR', width - 18, 22);
+  ctx.font = '700 12px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
+  ctx.fillText('SKOR', width - 20, 62);
 
-  ctx.font = 'bold 24px ui-monospace, monospace';
-  ctx.fillStyle = '#facc15';
-  ctx.fillText(String(state.score).padStart(5, '0'), width - 18, 46);
+  ctx.font = '400 24px Audiowide, sans-serif';
+  ctx.fillStyle = '#ffd23f';
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 12;
+  ctx.fillText(String(state.score).padStart(5, '0'), width - 20, 88);
+  ctx.shadowBlur = 0;
 
-  ctx.font = '12px ui-monospace, monospace';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(`EN YÜKSEK: ${bestScore}`, width - 18, 65);
+  ctx.font = '700 13px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
+  ctx.fillText(`EN YÜKSEK: ${bestScore}`, width - 20, 108);
 
   ctx.restore();
 }
@@ -1093,48 +1118,60 @@ function drawGameOverOverlay(ctx, state, bestScore, isNewBest, chooser) {
   const { width, height } = state;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+  ctx.fillStyle = 'rgba(5, 1, 15, 0.84)';
   ctx.fillRect(0, 0, width, height);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ef4444';
-  ctx.font = 'bold 46px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#ff2bd6';
+  ctx.shadowBlur = 24;
+  ctx.font = '400 46px Audiowide, sans-serif';
   ctx.fillText('OYUN BİTTİ', width / 2, height / 2 - 48);
+  ctx.shadowBlur = 0;
 
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 22px system-ui, sans-serif';
-  ctx.fillText(`Skor: ${state.score}   ·   En yüksek: ${bestScore}`, width / 2, height / 2 - 4);
+  ctx.fillStyle = '#ffd23f';
+  ctx.font = '400 20px Audiowide, sans-serif';
+  ctx.fillText(`SKOR: ${state.score}   ·   EN YÜKSEK: ${bestScore}`, width / 2, height / 2 - 4);
 
   if (isNewBest) {
-    ctx.fillStyle = '#facc15';
-    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillStyle = '#ffd23f';
+    ctx.shadowColor = '#ff9f1c';
+    ctx.shadowBlur = 12;
+    ctx.font = '400 18px Audiowide, sans-serif';
     ctx.fillText('Yeni rekor!', width / 2, height / 2 + 30);
+    ctx.shadowBlur = 0;
   } else {
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillStyle = '#b9b0e6';
+    ctx.font = '700 16px Rajdhani, sans-serif';
     ctx.fillText(`Seviye ${state.level}`, width / 2, height / 2 + 28);
   }
 
-  // Dugmeler (Tekrar / Menu)
+  // Dugmeler (Tekrar / Menu) - Neon Arcade kart stili, turuncu Peak Slice vurgusu
   if (chooser) {
     for (let i = 0; i < chooser.items.length; i += 1) {
       const item = chooser.items[i];
       const { x, y, w, h } = item.rect;
       const isFocused = i === chooser.focusedIndex;
       const isHovered = i === chooser.hoveredIndex;
+      const accent = isHovered ? '#ffd23f' : '#ff9f1c';
 
-      drawRoundedRect(ctx, x, y, w, h, 10);
-      ctx.fillStyle = isHovered ? '#1e3a8a' : isFocused ? '#1e293b' : '#0f172a';
+      ctx.save();
+      if (isFocused) {
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 18;
+      }
+      drawRoundedRect(ctx, x, y, w, h, 12);
+      ctx.fillStyle = 'rgba(18, 6, 55, 0.88)';
       ctx.fill();
-
-      ctx.lineWidth = isFocused ? 2.5 : 1.5;
-      ctx.strokeStyle = isHovered ? '#facc15' : isFocused ? '#38bdf8' : '#475569';
+      ctx.lineWidth = isFocused ? 2.2 : 1.6;
+      ctx.strokeStyle = isFocused ? accent : '#3b2a7a';
       ctx.stroke();
+      ctx.restore();
 
-      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.font = '700 17px Rajdhani, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = isFocused ? '#f8fafc' : '#cbd5e1';
+      ctx.fillStyle = isFocused ? '#ffffff' : '#b9b0e6';
       ctx.fillText(item.label, x + w / 2, y + h / 2 + 1);
     }
   }
