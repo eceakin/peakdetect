@@ -78,6 +78,8 @@ export function createSerialProcessor({
   onEvent = null,
   onSystemLine = null,
   onStats = null,
+  onBoot = null,
+  onAimMode = null,
 } = {}) {
   if (!aimMapper) {
     throw new Error('aimMapper gerekli');
@@ -137,6 +139,9 @@ export function createSerialProcessor({
       if (parsed.type === 'BOOT') {
         // Oyun bozulmadan devam eder; nisan bilinmiyor sayilir, ilk AIM'de recenter yapilir.
         aimMapper.reset();
+        if (onBoot) onBoot(parsed);
+      } else if (parsed.type === 'AIMMODE') {
+        if (onAimMode) onAimMode(parsed.free, parsed);
       } else if (parsed.type === 'CAL') {
         // BOOT/CAL sonrasi onceki AIM gecersizdir. CAL,OK gelince ekrani hemen ortala.
         const center = aimMapper.reset();
@@ -332,6 +337,8 @@ export function createSerialConnection({
   onSystemLine = null,
   onStats = null,
   onWarning = null,
+  onBoot = null,
+  onAimMode = null,
   serialApi = null,
 } = {}) {
   const processor = createSerialProcessor({
@@ -339,17 +346,22 @@ export function createSerialConnection({
     onEvent: (ev) => hub.emit(ev),
     onSystemLine,
     onStats,
+    onBoot,
+    onAimMode,
   });
 
   const splitter = createLineSplitter((line) => {
     processor.processLine(line);
   });
 
+  const lineEncoder = new TextEncoder();
   let port = null;
   let reader = null;
+  let activeWriter = null;
   let connected = false;
   let intentionalClose = false;
   let disconnecting = false;
+  let writeChain = Promise.resolve();
 
   function getSerial() {
     if (serialApi) return serialApi;
@@ -380,6 +392,8 @@ export function createSerialConnection({
 
     const activeReader = reader;
     reader = null;
+    const currentWriter = activeWriter;
+    activeWriter = null;
     const activePort = port;
     port = null;
 
@@ -394,6 +408,27 @@ export function createSerialConnection({
       } catch (_) {
         // Kilit zaten serbest olabilir
       }
+    }
+
+    if (currentWriter) {
+      try {
+        if (typeof currentWriter.abort === 'function') {
+          await currentWriter.abort();
+        }
+      } catch (_) {
+        // Port zaten kapanmis olabilir
+      }
+      try {
+        currentWriter.releaseLock();
+      } catch (_) {
+        // Kilit zaten serbest olabilir
+      }
+    }
+
+    try {
+      await writeChain;
+    } catch (_) {
+      // yoksay
     }
 
     if (activePort) {
@@ -515,8 +550,8 @@ export function createSerialConnection({
     }
 
     hub.setSource('Kart');
-    notifyState(true);
     if (onWarning) onWarning('');
+    notifyState(true);
 
     readLoop(selectedPort);
     return true;
@@ -537,6 +572,47 @@ export function createSerialConnection({
     }
   }
 
+  function sendLine(text) {
+    if (!connected || !port || !port.writable) {
+      return Promise.resolve(false);
+    }
+    const activePort = port;
+    const clean = String(text).replace(/[\r\n]+$/, '');
+    const payload = lineEncoder.encode(`${clean}\n`);
+
+    const task = writeChain.then(async () => {
+      if (!connected || port !== activePort || !activePort.writable) {
+        return false;
+      }
+      let writer = null;
+      try {
+        writer = activePort.writable.getWriter();
+        activeWriter = writer;
+        await writer.write(payload);
+        return true;
+      } catch (err) {
+        if (!intentionalClose && connected && port === activePort && onWarning) {
+          onWarning(`Karta komut gönderilemedi: ${err?.message ?? String(err)}`);
+        }
+        return false;
+      } finally {
+        if (activeWriter === writer) {
+          activeWriter = null;
+        }
+        if (writer) {
+          try {
+            writer.releaseLock();
+          } catch (_) {
+            // yoksay
+          }
+        }
+      }
+    });
+
+    writeChain = task.catch(() => {});
+    return task;
+  }
+
   function isConnected() {
     return connected;
   }
@@ -544,6 +620,7 @@ export function createSerialConnection({
   return {
     connect,
     disconnect,
+    sendLine,
     isConnected,
     processor,
   };

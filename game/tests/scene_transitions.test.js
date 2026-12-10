@@ -81,6 +81,7 @@ function renderWithMockDom(mgr) {
 function setupScenes() {
   const lastEvents = [];
   const hints = [];
+  const aimModes = [];
   let recenterCount = 0;
 
   const aimMapper = {
@@ -94,6 +95,7 @@ function setupScenes() {
     aimMapper,
     width: W,
     height: H,
+    setAimMode: (mode) => aimModes.push(mode),
     ui: {
       setLastEvent: (text) => lastEvents.push(text),
       setHint: (text) => hints.push(text),
@@ -110,6 +112,7 @@ function setupScenes() {
     mgr,
     lastEvents,
     hints,
+    aimModes,
     getRecenterCount: () => recenterCount,
   };
 }
@@ -260,4 +263,30 @@ test('Web Shooter oyun bitti ekraninda via:key yok sayilir, Enter yeniden baslat
   mgr.handleEvent({ type: 'menu' });
   mgr.update(16);
   assert.equal(mgr.getActiveName(), 'menu');
+});
+
+test('Peak Slice girisinde setAimMode(FREE), cikisinda setAimMode(HOLD) cagrilir; diger sahneler dokunmaz', () => {
+  const { mgr, aimModes } = setupScenes();
+  assert.deepEqual(aimModes, []);
+
+  // Web Shooter'a girip cikmak setAimMode cagirmaz
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'shooter');
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.deepEqual(aimModes, []);
+
+  // Peak Slice'a gir -> FREE
+  mgr.handleEvent({ type: 'spell', gesture: 'ICE', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'fruit');
+  assert.deepEqual(aimModes, ['FREE']);
+
+  // Peak Slice'tan cik (Esc -> menu) -> HOLD
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD']);
 });

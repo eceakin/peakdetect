@@ -63,9 +63,15 @@ export function createFruitScene() {
 
     shared.ui.setHint(FRUIT_HINT);
     shared.ui.setLastEvent('Peak Slice başladı');
+    if (typeof shared.setAimMode === 'function') {
+      shared.setAimMode('FREE');
+    }
   }
 
   function exit() {
+    if (shared && typeof shared.setAimMode === 'function') {
+      shared.setAimMode('HOLD');
+    }
     pendingEvents.length = 0;
     fx = createFruitEffects(1);
   }
