@@ -3,7 +3,9 @@
 import { createAimMapper } from './aim_map.js';
 import { createInputHub, attachMouseKeyboard } from './input.js';
 import { createSceneManager } from './scene_manager.js';
+import { createMenuScene } from './menu_scene.js';
 import { createShooterScene } from './shooter_scene.js';
+import { createFruitScene } from './fruit_scene.js';
 import {
   buildReplaySchedule,
   createReplayPlayer,
@@ -28,6 +30,7 @@ const connectBtn = document.getElementById('btn-connect');
 const replayBtn = document.getElementById('btn-replay');
 const replayStopBtn = document.getElementById('btn-replay-stop');
 const replayFileInput = document.getElementById('file-replay');
+const hintEl = document.getElementById('game-hint');
 
 const aimMapper = createAimMapper({ width: canvas.width, height: canvas.height });
 const inputHub = createInputHub('Fare/klavye');
@@ -41,6 +44,12 @@ function updateSourceUI(source) {
 
 function updateLastEventText(text) {
   lastEventEl.textContent = text;
+}
+
+function updateHintText(text) {
+  if (hintEl) {
+    hintEl.textContent = text;
+  }
 }
 
 function updateSystemLineUI(line) {
@@ -200,11 +209,14 @@ const sceneManager = createSceneManager({
   height: canvas.height,
   ui: {
     setLastEvent: updateLastEventText,
+    setHint: updateHintText,
   },
 });
 
+sceneManager.register(createMenuScene());
 sceneManager.register(createShooterScene());
-sceneManager.switchTo('shooter');
+sceneManager.register(createFruitScene());
+sceneManager.switchTo('menu');
 
 inputHub.subscribe((ev) => {
   sceneManager.handleEvent(ev);

@@ -1,10 +1,12 @@
 // input.js - Tek giris merkezi (InputHub) ve fare/klavye surucusu.
 // Oyun yalnizca bu merkezden gelen standart olaylari dinler:
 //   { type: 'aim', x, y }
-//   { type: 'spell', gesture: 'WEB' | 'ICE' | 'FIRE' }
+//   { type: 'click', x, y }
+//   { type: 'spell', gesture: 'WEB' | 'ICE' | 'FIRE', via: 'key' | 'card' }
+//   { type: 'nav', dir: -1 | 1 }
+//   { type: 'menu' }
 //   { type: 'recenter' }
 //   { type: 'restart' }
-// 3.3'te Web Serial baglantisi da ayni hub.emit(...) arayuzune takilacak.
 
 const KEY_TO_GESTURE = Object.freeze({
   '1': 'WEB',
@@ -16,7 +18,34 @@ const KEY_TO_GESTURE = Object.freeze({
 });
 
 /**
- * Tum giris kaynaklarinin (fare/klavye, ileride Web Serial) olay yaydigi tek merkez.
+ * Klavye tusunu (code, key) standart hub olayina cevirir.
+ * Bilinmeyen tuslar icin null doner. (DOM'suz, saf fonksiyon.)
+ */
+export function keyToHubEvent(code, key) {
+  if (code === 'Space' || key === ' ') {
+    return { type: 'recenter' };
+  }
+  if (code === 'Enter' || key === 'Enter') {
+    return { type: 'restart' };
+  }
+  if (code === 'Escape' || key === 'Escape') {
+    return { type: 'menu' };
+  }
+  if (code === 'ArrowLeft' || key === 'ArrowLeft') {
+    return { type: 'nav', dir: -1 };
+  }
+  if (code === 'ArrowRight' || key === 'ArrowRight') {
+    return { type: 'nav', dir: 1 };
+  }
+  const gesture = KEY_TO_GESTURE[code] ?? KEY_TO_GESTURE[key];
+  if (gesture) {
+    return { type: 'spell', gesture, via: 'key' };
+  }
+  return null;
+}
+
+/**
+ * Tum giris kaynaklarinin (fare/klavye, Web Serial, kayit oynatma) olay yaydigi tek merkez.
  */
 export function createInputHub(initialSource = 'Fare/klavye') {
   const listeners = new Set();
@@ -50,49 +79,53 @@ function clamp(v, min, max) {
   return v;
 }
 
+function eventToCanvasCoords(canvas, ev) {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const x = clamp((ev.clientX - rect.left) * scaleX, 0, canvas.width);
+  const y = clamp((ev.clientY - rect.top) * scaleY, 0, canvas.height);
+  return { x, y };
+}
+
 /**
- * Fare (nisan) ve klavye (1/2/3 = WEB/ICE/FIRE, Space = ortala) girisini hub'a baglar.
+ * Fare (nisan, tiklama) ve klavye (1/2/3, oklar, Esc, Space, Enter) girisini hub'a baglar.
  * Temizleme icin detach() fonksiyonu doner.
  */
 export function attachMouseKeyboard(canvas, hub) {
   function onMouseMove(ev) {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    const pos = eventToCanvasCoords(canvas, ev);
+    if (!pos) return;
+    hub.emit({ type: 'aim', x: pos.x, y: pos.y });
+  }
 
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x = clamp((ev.clientX - rect.left) * scaleX, 0, canvas.width);
-    const y = clamp((ev.clientY - rect.top) * scaleY, 0, canvas.height);
-
-    hub.emit({ type: 'aim', x, y });
+  function onClick(ev) {
+    const pos = eventToCanvasCoords(canvas, ev);
+    if (!pos) return;
+    hub.emit({ type: 'click', x: pos.x, y: pos.y });
   }
 
   function onKeyDown(ev) {
-    if (ev.code === 'Space' || ev.key === ' ') {
+    const hubEv = keyToHubEvent(ev.code, ev.key);
+    if (!hubEv) return;
+
+    if (hubEv.type === 'recenter' || hubEv.type === 'nav') {
       ev.preventDefault();
-      if (ev.repeat) return;
-      hub.emit({ type: 'recenter' });
-      return;
     }
-
-    if (ev.code === 'Enter' || ev.key === 'Enter') {
-      if (ev.repeat) return;
-      hub.emit({ type: 'restart' });
-      return;
-    }
-
     if (ev.repeat) return;
-    const gesture = KEY_TO_GESTURE[ev.code] ?? KEY_TO_GESTURE[ev.key];
-    if (gesture) {
-      hub.emit({ type: 'spell', gesture });
-    }
+
+    hub.emit(hubEv);
   }
 
   canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('click', onClick);
   window.addEventListener('keydown', onKeyDown);
 
   return function detach() {
     canvas.removeEventListener('mousemove', onMouseMove);
+    canvas.removeEventListener('click', onClick);
     window.removeEventListener('keydown', onKeyDown);
   };
 }
