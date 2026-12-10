@@ -1,6 +1,7 @@
 // main.js - Ekran oyunu dongusu: giris merkezi, Web Serial, kayit oynatma ve sahne yoneticisi.
 
 import { createAimMapper } from './aim_map.js';
+import { createAimModeController } from './aim_mode.js';
 import { createInputHub, attachMouseKeyboard } from './input.js';
 import { createSceneManager } from './scene_manager.js';
 import { createMenuScene } from './menu_scene.js';
@@ -16,10 +17,12 @@ import {
 } from './serial.js';
 
 const MAX_DT_MS = 100; // sekme arka planda kalirsa sicramayi onle
+const AIMMODE_FAIL_WARNING = 'Kart kesme modunu onaylamadı: firmware güncel mi?';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 const sourceEl = document.getElementById('status-source');
+const aimModeEl = document.getElementById('status-aimmode');
 const lastEventEl = document.getElementById('status-event');
 const systemLineEl = document.getElementById('status-system');
 const cntValidEl = document.getElementById('cnt-valid');
@@ -74,7 +77,47 @@ function showWarning(message) {
 
 updateSourceUI('Fare/klavye');
 
-// --- Web Serial baglantisi ---
+// --- Nisan modu denetleyicisi ve Web Serial baglantisi ---
+
+function updateAimModeUI(state) {
+  if (!aimModeEl) return;
+  if (!serialConnection.isConnected()) {
+    aimModeEl.textContent = '—';
+    aimModeEl.dataset.aimmode = 'none';
+    if (warningEl.textContent === AIMMODE_FAIL_WARNING) {
+      showWarning('');
+    }
+    return;
+  }
+  if (state.failed) {
+    aimModeEl.textContent = 'Nişan: onaysız';
+    aimModeEl.dataset.aimmode = 'failed';
+    showWarning(AIMMODE_FAIL_WARNING);
+    return;
+  }
+  if (warningEl.textContent === AIMMODE_FAIL_WARNING) {
+    showWarning('');
+  }
+  if (state.pending) {
+    aimModeEl.textContent = 'Nişan: bekleniyor…';
+    aimModeEl.dataset.aimmode = 'pending';
+  } else if (state.confirmed === 'FREE') {
+    aimModeEl.textContent = 'Nişan: Serbest';
+    aimModeEl.dataset.aimmode = 'free';
+  } else {
+    aimModeEl.textContent = 'Nişan: Normal';
+    aimModeEl.dataset.aimmode = 'hold';
+  }
+}
+
+const aimModeController = createAimModeController({
+  send: (line) => {
+    serialConnection.sendLine(line);
+  },
+  onState: (state) => {
+    updateAimModeUI(state);
+  },
+});
 
 const serialConnection = createSerialConnection({
   aimMapper,
@@ -85,9 +128,20 @@ const serialConnection = createSerialConnection({
     connectBtn.classList.toggle('primary', !connected);
     if (connected) {
       updateSourceUI('Kart');
-    } else if (!activeReplayPlayer || !activeReplayPlayer.isRunning()) {
-      updateSourceUI('Fare/klavye');
+      aimModeController.onConnected();
+    } else {
+      aimModeController.onDisconnected();
+      if (!activeReplayPlayer || !activeReplayPlayer.isRunning()) {
+        updateSourceUI('Fare/klavye');
+      }
     }
+    updateAimModeUI(aimModeController.getState());
+  },
+  onBoot: () => {
+    aimModeController.onBoot();
+  },
+  onAimMode: (free) => {
+    aimModeController.onAck(free);
   },
   onSystemLine: (line) => {
     updateSystemLineUI(line);
@@ -99,6 +153,8 @@ const serialConnection = createSerialConnection({
     showWarning(msg);
   },
 });
+
+updateAimModeUI(aimModeController.getState());
 
 if (!isWebSerialSupported()) {
   connectBtn.disabled = true;
@@ -207,6 +263,7 @@ const sceneManager = createSceneManager({
   aimMapper,
   width: canvas.width,
   height: canvas.height,
+  setAimMode: (mode) => aimModeController.setDesired(mode),
   ui: {
     setLastEvent: updateLastEventText,
     setHint: updateHintText,
@@ -228,6 +285,7 @@ function step(nowMs) {
   const dtMs = Math.min(Math.max(nowMs - lastFrameMs, 0), MAX_DT_MS);
   lastFrameMs = nowMs;
 
+  aimModeController.tick(nowMs);
   sceneManager.update(dtMs);
   sceneManager.render(ctx);
   requestAnimationFrame(step);

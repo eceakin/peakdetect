@@ -553,3 +553,242 @@ test('createSerialConnection: Web Serial desteksiz tarayicida aciklayici uyari v
   assert.equal(warnings.length, 1);
   assert.equal(warnings[0], WEB_SERIAL_UNSUPPORTED_MSG);
 });
+
+test('createSerialProcessor BOOT ve AIMMODE satirlarini ilgili geri cagrimlara iletir', () => {
+  const boots = [];
+  const acks = [];
+  const proc = createSerialProcessor({
+    aimMapper: createAimMapper(),
+    onBoot: (parsed) => boots.push(parsed),
+    onAimMode: (free) => acks.push(free),
+  });
+
+  proc.processLine('BOOT,0.1.0,POWERON,0x70');
+  proc.processLine('AIMMODE,FREE');
+  proc.processLine('AIMMODE,HOLD');
+  proc.processLine('AIMMODE,INVALID');
+
+  assert.equal(boots.length, 1);
+  assert.equal(boots[0].reset, 'POWERON');
+  assert.deepEqual(acks, [true, false]);
+  assert.deepEqual(proc.getStats(), { valid: 3, skipped: 0, corrupt: 1 });
+});
+
+test('createSerialConnection sendLine: bagliyken \\n ile yazar, bagli degilken yazmaz, hatada onWarning verir', async () => {
+  const written = [];
+  let failNextWrite = false;
+  let releaseCount = 0;
+  let resolveRead = null;
+  const decoder = new TextDecoder();
+
+  const mockPort = {
+    async open() {},
+    async setSignals() {},
+    async close() {},
+    readable: {
+      getReader() {
+        return {
+          read() {
+            return new Promise((resolve) => {
+              resolveRead = resolve;
+            });
+          },
+          async cancel() {
+            if (resolveRead) resolveRead({ value: undefined, done: true });
+          },
+          releaseLock() {},
+        };
+      },
+    },
+    writable: {
+      getWriter() {
+        return {
+          async write(bytes) {
+            if (failNextWrite) {
+              failNextWrite = false;
+              throw new Error('Write failed');
+            }
+            written.push(decoder.decode(bytes));
+          },
+          releaseLock() {
+            releaseCount += 1;
+          },
+        };
+      },
+    },
+  };
+
+  const mockSerial = {
+    async requestPort() {
+      return mockPort;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const warnings = [];
+  const boots = [];
+  const acks = [];
+  const conn = createSerialConnection({
+    aimMapper: createAimMapper(),
+    hub: createInputHub('Fare/klavye'),
+    serialApi: mockSerial,
+    onBoot: (p) => boots.push(p),
+    onAimMode: (free) => acks.push(free),
+    onWarning: (msg) => {
+      if (msg) warnings.push(msg);
+    },
+  });
+
+  // Bagli degilken gondermez ve uyari vermez
+  assert.equal(await conn.sendLine('AIMMODE,FREE'), false);
+  assert.deepEqual(written, []);
+  assert.deepEqual(warnings, []);
+
+  assert.equal(await conn.connect(), true);
+  assert.equal(await conn.sendLine('AIMMODE,FREE'), true);
+  assert.equal(await conn.sendLine('AIMMODE,HOLD\n'), true);
+  assert.deepEqual(written, ['AIMMODE,FREE\n', 'AIMMODE,HOLD\n']);
+  assert.equal(releaseCount, 2);
+
+  // Yazma hatasi yakalanir, onWarning ile bildirilir, oyun durmaz
+  failNextWrite = true;
+  assert.equal(await conn.sendLine('AIMMODE,FREE'), false);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Write failed/);
+  assert.equal(releaseCount, 3);
+
+  // Gelen BOOT ve AIMMODE satirlari iletilir
+  resolveRead({ value: encoder.encode('BOOT,0.1.0,SW,0x70\nAIMMODE,FREE\n'), done: false });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(boots.length, 1);
+  assert.deepEqual(acks, [true]);
+
+  await conn.disconnect();
+  assert.equal(await conn.sendLine('AIMMODE,HOLD'), false);
+});
+
+test('createSerialConnection: yazma surerken disconnect/kopma kilidi birakir, port kapanir ve yeniden baglanilir', async () => {
+  const written = [];
+  let isOpen = false;
+  let writableLocked = false;
+  let rejectPendingWrite = null;
+  let resolveRead = null;
+  let disconnectListener = null;
+  const decoder = new TextDecoder();
+
+  const mockPort = {
+    async open() {
+      if (isOpen) throw new Error('The port is already open');
+      isOpen = true;
+    },
+    async setSignals() {},
+    async close() {
+      if (writableLocked) {
+        throw new TypeError('Cannot close a port with locked streams');
+      }
+      isOpen = false;
+    },
+    readable: {
+      getReader() {
+        return {
+          read() {
+            return new Promise((resolve) => {
+              resolveRead = resolve;
+            });
+          },
+          async cancel() {
+            if (resolveRead) {
+              const r = resolveRead;
+              resolveRead = null;
+              r({ value: undefined, done: true });
+            }
+          },
+          releaseLock() {},
+        };
+      },
+    },
+    writable: {
+      getWriter() {
+        if (writableLocked) {
+          throw new TypeError('WritableStream is locked');
+        }
+        writableLocked = true;
+        return {
+          write(bytes) {
+            const text = decoder.decode(bytes);
+            if (text === 'AIMMODE,HOLD\n') {
+              return new Promise((_, reject) => {
+                rejectPendingWrite = reject;
+              });
+            }
+            written.push(text);
+            return Promise.resolve();
+          },
+          async abort() {
+            if (rejectPendingWrite) {
+              const r = rejectPendingWrite;
+              rejectPendingWrite = null;
+              r(new Error('Aborted'));
+            }
+          },
+          releaseLock() {
+            writableLocked = false;
+          },
+        };
+      },
+    },
+  };
+
+  const mockSerial = {
+    async requestPort() {
+      return mockPort;
+    },
+    addEventListener(name, fn) {
+      if (name === 'disconnect') disconnectListener = fn;
+    },
+    removeEventListener(name, fn) {
+      if (name === 'disconnect' && disconnectListener === fn) disconnectListener = null;
+    },
+  };
+
+  const warnings = [];
+  const conn = createSerialConnection({
+    aimMapper: createAimMapper(),
+    hub: createInputHub('Fare/klavye'),
+    serialApi: mockSerial,
+    onWarning: (msg) => {
+      if (msg) warnings.push(msg);
+    },
+  });
+
+  // 1) Kasitli disconnect yazma surerken: kilit serbest kalir, port kapanir, uyari cikmaz
+  assert.equal(await conn.connect(), true);
+  const inFlight1 = conn.sendLine('AIMMODE,HOLD');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(writableLocked, true);
+
+  await conn.disconnect();
+  assert.equal(await inFlight1, false);
+  assert.equal(writableLocked, false);
+  assert.equal(isOpen, false);
+  assert.deepEqual(warnings, []);
+
+  // 2) Yeniden baglanip yazma: "already open" veya "locked" hatasi olmaz
+  assert.equal(await conn.connect(), true);
+  assert.equal(await conn.sendLine('AIMMODE,FREE'), true);
+  assert.deepEqual(written, ['AIMMODE,FREE\n']);
+
+  // 3) Beklenmedik kopma yazma surerken: yalnizca kopma uyarisi cikar, oyun cokmez
+  const inFlight2 = conn.sendLine('AIMMODE,HOLD');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(writableLocked, true);
+
+  disconnectListener({ target: mockPort });
+  assert.equal(await inFlight2, false);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(writableLocked, false);
+  assert.equal(isOpen, false);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /koptu/i);
+});

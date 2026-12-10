@@ -70,6 +70,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - G3 (Peak Slice saf mantık): `game/fruit_logic.js` ve `game/tests/fruit_logic.test.js` eklendi (parabolik doğum, bıçak izi, hız eşiği + çizgi–daire kesme, bomba, kombo, 20 s seviye artışı; 81 oyun testi).
 - G4 (Peak Slice çizim + sahne, MF1): `game/fruit_render.js`, `game/fruit_scene.js` ve `game/tests/fruit_render.test.js` eklendi; Peak Slice fareyle oynanıyor, en yüksek skor `localStorage`'da ve menüde gösteriliyor (89 oyun testi).
 - B1 (kesme modu, Protokol Sürüm 4): PC → kart ilk komutu (`AIMMODE,FREE` / `AIMMODE,HOLD`) eklendi; `core/cmd_parser`, `aim_set_free` (dondurmasız mod, `aim_reset` korur), `line_aimmode` / `reporter_aimmode`, `app.c` UART RX okuma + FREE'de hareket LED/buzzer susturma, `pdproto` + `event_check --send` ve sabit AIM serisi raporu.
+- B2 (oyun kesme modu): `protocol.js` `AIMMODE` ayrıştırma, saf `game/aim_mode.js` denetleyicisi (bağlantı/BOOT yeniden gönderimi, 1 s × 3 tekrar deneme), `serial.js` `sendLine` + `onBoot`/`onAimMode`, `fruit_scene` enter→`FREE`/exit→`HOLD`, üst panel nişan modu rozeti ve onaysız uyarısı eklendi (102 oyun testi).
 - Sıradaki işler: Adım 8 kayıt günü (bileklik), eşik ayarı (M4); demo derlemesi; 14 sistem testi kaydı ve rapor.
 - Bu bölümü her kilometre taşında güncelleyin.
 

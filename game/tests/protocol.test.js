@@ -80,11 +80,16 @@ test('docs/protocol.md icindeki tum gecerli ornek satirlar ayristirilir', () => 
   assert.deepEqual(parseLine('AIM,-125,40'), { type: 'AIM', yaw: -125, pitch: 40 });
   assert.deepEqual(parseLine('AIM,-1800,-900'), { type: 'AIM', yaw: -1800, pitch: -900 });
   assert.deepEqual(parseLine('AIM,1799,900'), { type: 'AIM', yaw: 1799, pitch: 900 });
+
+  assert.deepEqual(parseLine('AIMMODE,FREE'), { type: 'AIMMODE', free: true });
+  assert.deepEqual(parseLine('AIMMODE,HOLD'), { type: 'AIMMODE', free: false });
 });
 
 test('sondaki LF ve CRLF kabul edilir', () => {
   assert.deepEqual(parseLine('AIM,10,-20\n'), { type: 'AIM', yaw: 10, pitch: -20 });
   assert.deepEqual(parseLine('CFG,HIGH\r\n'), { type: 'CFG', level: 'HIGH' });
+  assert.deepEqual(parseLine('AIMMODE,FREE\n'), { type: 'AIMMODE', free: true });
+  assert.deepEqual(parseLine('AIMMODE,HOLD\r\n'), { type: 'AIMMODE', free: false });
 });
 
 test('AIM sinir degerleri ve aralik disi degerler', () => {
@@ -209,6 +214,14 @@ test('bos, bilinmeyen, bozuk satirlar ve gecersiz tipler null doner, istisna atm
     'CAL,MAYBE,1,2,3',                    // gecersiz sonuc
     'ERR,BOOM',                           // gecersiz hata
     'STAT,10,20',                         // eksik alan
+    'AIMMODE',                            // eksik alan
+    'AIMMODE,',                           // bos mod
+    'AIMMODE,FREE,EXTRA',                 // fazla alan
+    'AIMMODE,free',                       // kucuk harf mod
+    'AIMMODE,hold',                       // kucuk harf mod
+    'AIMMODE,ON',                         // bilinmeyen mod
+    'AIMMODE, FREE',                      // bosluk
+    'aimmode,FREE',                       // kucuk harf tur
     'AIM,10\n20',                         // ortada LF
     'AIM,10,20\u00e7',                    // ASCII disi
     null,

@@ -1,4 +1,4 @@
-// protocol.js - PeakDetect UART metin satiri ayristiricisi (docs/protocol.md, Surum 3)
+// protocol.js - PeakDetect UART metin satiri ayristiricisi (docs/protocol.md, Surum 4)
 // Saf JS modulu: DOM/Canvas kullanmaz, Node ve tarayicida ayni sekilde calisir.
 
 export const LINE_MAX = 64; // '\n' dahil en fazla 64 byte
@@ -156,6 +156,13 @@ export function parseLine(line) {
       const i2cErrors = parseStrictUint32(parts[3]);
       if (loopMaxUs === null || overruns === null || i2cErrors === null) return null;
       return { type: 'STAT', loop_max_us: loopMaxUs, overruns, i2c_errors: i2cErrors };
+    }
+
+    case 'AIMMODE': {
+      if (parts.length !== 2) return null;
+      if (parts[1] === 'FREE') return { type: 'AIMMODE', free: true };
+      if (parts[1] === 'HOLD') return { type: 'AIMMODE', free: false };
+      return null;
     }
 
     default:

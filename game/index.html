@@ -98,6 +98,35 @@
       border-color: #3b82f6;
       color: #bfdbfe;
     }
+    .aimmode-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .aimmode-badge[data-aimmode="hold"] {
+      background: #1e293b;
+      border-color: #475569;
+      color: #e2e8f0;
+    }
+    .aimmode-badge[data-aimmode="free"] {
+      background: #064e3b;
+      border-color: #10b981;
+      color: #a7f3d0;
+    }
+    .aimmode-badge[data-aimmode="pending"] {
+      background: #422006;
+      border-color: #eab308;
+      color: #fef08a;
+    }
+    .aimmode-badge[data-aimmode="failed"] {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fecaca;
+    }
     .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color: #cbd5e1;
@@ -152,6 +181,7 @@
         <button id="btn-replay-stop" type="button" hidden>Oynatmayı durdur</button>
         <input id="file-replay" type="file" accept=".txt,.log,text/plain" hidden>
         <span>Giriş: <span id="status-source" class="source-badge" data-source="Fare/klavye">Fare/klavye</span></span>
+        <span id="status-aimmode" class="aimmode-badge" data-aimmode="none">—</span>
       </div>
       <div class="mono">Son olay: <span id="status-event">—</span></div>
     </div>
