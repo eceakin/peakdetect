@@ -93,3 +93,30 @@ LED, buzzer ve buton, NVS, watchdog, `fault_monitor`.
 - Yaw kayması → açılış kalibrasyonu + kenar yöntemi + Space.
 - ICE/FIRE karışması → Adım 8'de gerçek veriyle eşik ayarı; oyunda yanlış büyü yalnızca etkisiz.
 - Bağlanınca reset → DTR/RTS + `BOOT` satırı.
+
+## İkinci oyun: Peak Slice
+
+MVP'deki tek oyunlu yapıya ek olarak, bilekliğin sürekli 2B nişan akışını tek seferlik büyü atışının ötesinde sergilemek ve çoklu sahne demosuna geçmek için **Peak Slice** (meyve kesme) ve bir **oyun seçim menüsü** eklendi. Mevcut **Web Shooter** davranışı hiç değiştirilmeden kendi sahnesine taşındı. Ayrıntılı plan ve kart testi sonuçları `docs/ikinci-oyun-plani.md` belgesindedir.
+
+### Sahne yapısı
+
+`main.js` yalnızca oyun döngüsünü (`requestAnimationFrame`), Web Serial / kayıt oynatma bağlantısını ve sahne yöneticisini yönetir:
+
+- `scene_manager.js`: aktif sahneyi tutar; geçişleri bir sonraki karenin başında uygular.
+- `menu_scene.js`: oyun seçim menüsü (Web Shooter / Peak Slice; klavye, fare veya kartla seçim).
+- `shooter_scene.js`: mevcut Web Shooter oyunu (davranış aynı).
+- `fruit_scene.js`: Peak Slice oyunu (`fruit_logic.js` saf mantık + `fruit_render.js` çizim).
+
+`inputHub`, `aimMapper` ve Web Serial bağlantısı sahneler arasında ortaktır; oyun değiştirilirken seri bağlantı kopmaz.
+
+### Kesme modu (`AIMMODE,FREE` / `AIMMODE,HOLD`)
+
+- **Sorun:** `aim_tracker`, büyü hareketi sırasında nişan kaymasın diye hızlı dönüşte (`PD_AIM_FREEZE_W` = 150 °/s) ve hareket penceresinde nişanı dondurur. Peak Slice'ta meyve kesmek için gereken hızlı bilek süpürmelerinde bu mekanizma nişanı dondurup kesmeyi engeller ve kartta yanlış büyü LED/buzzer tepkisi üretir.
+- **Çözüm:** Protokol Sürüm 4 ile çift yönlü `AIMMODE` komutu eklendi (`docs/protocol.md`). Peak Slice'a girildiğinde oyun karta `AIMMODE,FREE\n` gönderir (nişan dondurma kapanır, hareket LED/buzzer tepkisi susar), çıkıldığında `AIMMODE,HOLD\n` gönderir (varsayılan, açılış değeri; Web Shooter davranışı korunur). Kart işlediği komutu aynı satırla onaylar; `BOOT` sonrası oyun aktif sahnenin modunu otomatik yeniden gönderir.
+
+### Ek kilometre taşları
+
+| | Hedef | Durum |
+|---|---|---|
+| MF1 | Peak Slice fareyle oynanıyor (sahne yöneticisi, menü, mantık, çizim) | **Tamam** (G1–G4) |
+| MF2 | Peak Slice kartla oynanıyor (`AIMMODE` kesme modu, EN reset dönüşü doğrulandı) | **Tamam** (B1–B2; G5 gerekmedi) |
