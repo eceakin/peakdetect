@@ -1,8 +1,8 @@
 # PeakDetect – İkinci Oyun (meyve kesme) + Oyun Seçim Menüsü Planı
 
-Tarih: 10 Aralık 2026 · Durum: **kararlar ekipçe verildi (isim hariç)** · Başlangıç: `main` = 889b761
+Tarih: 10 Aralık 2026 · Durum: **tamamlandı** (11 Aralık 2026) · Başlangıç: `main` = 889b761
 
-Oyunun ekrandaki adı henüz seçilmedi (aday: **Peak Slice**). Kodda dosya adları `fruit_*` olarak kalır;
+Oyunun ekrandaki adı **Peak Slice** olarak kesinleşti. Kodda dosya adları `fruit_*` olarak kalır;
 isim yalnızca menüde ve oyun ekranında yazan metindir.
 
 ## 1. Hedef
@@ -12,7 +12,9 @@ isim yalnızca menüde ve oyun ekranında yazan metindir.
 - Mevcut oyun (Web Shooter) **hiç değişmeden** kalır; yalnızca bir "sahne"nin içine alınır.
 - İkinci oyun: meyveler ekranın altından yukarı fırlar, düşer; oyuncu nişangâhı (kartla ya da fareyle)
   meyvenin üzerinden **hızla geçirerek** keser. Bomba kesilirse can gider.
-- Firmware'e dokunulmaz (kart yine `AIM` + `EVT` gönderir). Bütün iş `game/` içinde.
+- Başlangıçta firmware'e dokunmadan yalnızca `game/` içinde ilerleme hedeflendi; kart denemesi
+  öncesinde ekip kararıyla hızlı kesmede nişan donmasını kaldırmak için çift yönlü `AIMMODE`
+  komutu eklendi (B1, bkz. §2).
 
 ## 2. En önemli teknik nokta: kartta "hızlı kesme" sınırı
 
@@ -30,7 +32,7 @@ silkince donar ve kesme olmaz. Bu yüzden:
   değil, **kontrollü, akıcı bir süpürme** yeterli.
 - Kesme kontrolü yalnızca noktaya değil, **iki ardışık nişan noktası arasındaki çizgiye** bakar
   (AIM 50 Hz geldiği için noktalar arası 20–35 px olabilir; çizgi meyveyi atlamaz).
-- Dikey hareket için **pitch yönü** henüz kartla doğrulanmadı → son adımdaki kart denemesinde bakılır.
+- Dikey hareketin **pitch yönü** ve kesme akıcılığı B1/B2 sonrası kart denemesinde doğrulandı.
 
 ### Kesme modu (B1, Protokol Sürüm 4)
 
@@ -134,10 +136,26 @@ kesilince iki yarım dönerek düşer, meyve rengi damlacıklar, bıçak izi sol
 | **G2** | Menü: `menu_logic.js` (saf: vurgulama, onay) + çizim; `input.js`'e `via`, `nav`, `click`, `menu`; oyun bitti → menü | `game/menu` | Hayır | `menu_logic` testleri |
 | **G3** | `fruit_logic.js` saf mantık: doğum, parabol, bıçak izi, kesme, hız eşiği, bomba, can, kombo, dalga | `game/meyve-mantik` | Hayır | `fruit_logic` testleri (aşağıda) |
 | **G4** | `fruit_render.js` + `fruit_scene.js`: çizim, yarımlar, damlacıklar, iz, HUD, oyun bitti; menüden bağlama | `game/meyve-cizim` | Hayır | **MF1: ikinci oyun fareyle oynanıyor** |
-| **G5** | **En son, kartla:** önce 10 dk deneme (bileği yavaştan hızlıya süpür: nişangâh ne zaman donuyor, pitch yönü doğru mu, ekranı rahat geçiyor mu; bir süpürme kaydı `samples/`'a), sonra ayar: sahneye göre kazanç (`setGain`), kesme eşiği, kayıtla oynatma testi | `game/meyve-kart` | Evet | **MF2: ikinci oyun kartla oynanıyor** |
-| G6 | Belgeler: `game/README.md`, `docs/oyun-mvp-plani.md`'ye "İkinci oyun" bölümü, AGENTS.md "Şu anki durum"; demo provası | `docs/ikinci-oyun` | Hayır | – |
+| **G5** | ~~Kartla ince ayar (`setGain`, kesme eşiği)~~ **Gerekmedi:** kart testinde mevcut kazanç (`12 px/°`) ve kesme hızı (`600 px/s`) uygun bulundu | – | Evet | **MF2: Peak Slice kartla oynanıyor (tamam)** |
+| **G6** | Belgeler: `game/README.md`, `docs/oyun-mvp-plani.md`, `docs/ikinci-oyun-plani.md`, `docs/rapor-ek-ozellikler.md`, `AGENTS.md` | `docs/ikinci-oyun` | Hayır | **Tamam** |
 
-Sıra: **G1 → G2 → G3 → G4 → G5 → G6.**
+Ek firmware/oyun adımları (kesme modu):
+- **B1** (firmware + protokol Sürüm 4 + `pdproto`/`event_check`): **Tamam**
+- **B2** (oyun `aim_mode.js`, `serial.js` yazma, rozet ve sahne bağlantısı): **Tamam**
+
+### Kart B1 ve oyun doğrulama sonuçları
+
+- `event_check.py --send` ile **FREE** modu testi: en uzun sabit (donuk) `AIM` serisi **0.14 s**, komut onayı **1/1**.
+- **HOLD → FREE → HOLD** geçiş testi: komut onayı **2/2**.
+- Tarayıcıda kart bağlıyken Peak Slice oynanırken **EN reset** (`BOOT`) sonrası oyunun otomatik olarak `AIMMODE,FREE` yeniden gönderip serbest moda döndüğü doğrulandı.
+- Mevcut nişan kazancı (**12 px/°**) ve kesme hızı eşiği (**600 px/s**) kartla akıcı ve rahat bulundu; bu yüzden G5 (ek ayar dalı) gerekmedi ve **MF2** tamamlandı.
+
+### Bilinen küçük eksikler (düzeltme yapılmadı, not olarak bırakıldı)
+
+- `tools/event_check.py` içindeki "aim sabit seri" ölçümü, kart tamamen hareketsiz dururken de aynı `AIM` değerleri peş peşe geldiği için uzar (donma ile hareketsizliği ayırt etmez; ölçüm yalnızca kart hareket halindeyken anlamlıdır).
+- Seri port açılırken USB-UART tamponunda birikmiş satırlar anlık hız ölçümünü (Hz) şişirebilir.
+
+Gerçekleşen sıra: **G1 → G2 → G3 → G4 → B1 → B2 → G6** (G5 gerekmedi).
 Hareketle güç (ICE = yavaş çekim, FIRE = patlat, WEB = havada tut) bu dönem **yapılmayacak** (ekip kararı);
 sonraki sürüm fikri olarak kalır.
 
@@ -170,15 +188,14 @@ sonraki sürüm fikri olarak kalır.
 | Kartla menü seçimi | Nişangâhla kartın üstüne gel + herhangi bir hareket (bekleyerek seçme yok) |
 | Kart denemesi | En sona (G5) alındı; G1–G4 kartsız |
 | Hareketle güçler | Bu dönem yok |
-| Firmware | Dokunulmaz. Kartta kesme rahat değilse sırayla: kazancı 12 → 16 px/° yap; kesme eşiğini düşür; en son çare `PD_AIM_FREEZE_W` (Web Shooter'ı da etkiler → ayrıca sorulur) |
+| Firmware | Başlangıçta dokunulmaması planlandı; sonra ekip kararıyla B1 (`AIMMODE,FREE` / `AIMMODE,HOLD`, Protokol Sürüm 4) eklendi. Mevcut kazanç (`12 px/°`) ve kesme hızı (`600 px/s`) kartla uygun bulunduğu için ek ayar (G5) gerekmedi |
 | Rapor | İkinci oyun öneri belgesinde yok → "ek özellik" olarak yazılır |
-| İsim | **Seçilecek** |
+| İsim | **Peak Slice** |
 
 ## 8. Riskler
 
 - Hızlı süpürmede nişan donması → §2 ve firmware kararı.
-- Pitch yönü ters olabilir → G5'te doğrula; tersse ekip karar verir (`PD_AIM_PITCH_SIGN` firmware'de;
-  oyunda geçici ters çevirme seçeneği de olabilir).
+- Pitch yönü ters olabilir → kart denemesinde doğrulandı; ters çıkması halinde `PD_AIM_PITCH_SIGN` ile değiştirilebilir.
 - Yaw kayması uzun oyunda nişangâhı kaydırır → Space ile ortalama, oyuna girerken otomatik ortalama.
-- Kart denemesi en sonda olduğu için G3'teki eşikler G5'te değişebilir (sabitler tek yerde, kolay).
+- Kart denemesinde mevcut eşikler (`12 px/°`, `600 px/s`) uygun bulundu; ileride gerekirse sabitler tek yerde (`aim_map.js`, `fruit_logic.js`) olduğu için kolayca güncellenebilir.
 - G1'de eski oyunu bozmak → G1 yalnızca taşıma yapar, yeni özellik eklemez; eski testler aynen geçmeli.

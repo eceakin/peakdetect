@@ -4,7 +4,7 @@ Kütüphanesiz, derleme adımı olmayan HTML + Canvas + düz JavaScript (ES mod�
 
 ## Oyunu açma
 
-`game` klasöründe yerel HTTP sunucusu başlatın (ES modülleri ve ileride Web Serial için `localhost` gerekir; `index.html`'ye çift tıklayarak açmayın):
+`game` klasöründe yerel HTTP sunucusu başlatın (ES modülleri ve Web Serial için `localhost` gerekir; `index.html`'ye çift tıklayarak açmayın):
 
 ```powershell
 cd game
@@ -13,20 +13,48 @@ python -m http.server 8000
 
 Ardından Chrome veya Edge'de `http://localhost:8000` adresini açın.
 
+> **Önbellek uyarısı:** Kod güncellemelerinden sonra tarayıcının eski ES modüllerini önbellekten yüklememesi için Geliştirici Araçları (F12) → **Network** sekmesinde **Disable cache** kutucuğunu işaretli tutun.
+
 ### Kontroller
 
-- **Menü:** `1` (Web Shooter), `2` (Peak Slice), `←/→` + `Enter`, fareyle kartın üstüne gelip tıklama, ya da kartla nişan alıp herhangi bir büyü hareketi
-- **Web Shooter (fare/klavye):** Fare = nişan, `1` = `WEB` (yeşil), `2` = `ICE` (mavi), `3` = `FIRE` (kırmızı)
-- **Peak Slice (fare/kart):** Fareyi veya nişangâhı meyvelerin üzerinden hızla geçirerek kes; bombaya dokunma (büyü tuşları oyun sırasında yok sayılır)
-- **Space:** Nişangahı ekran ortasına al (her sahnede)
-- **Esc:** Oyun seçim menüsüne dön
-- **Oyun bitti ekranı:** `Enter` (Tekrar), `Esc` (Menü), `←/→` + `Enter`, fare tıklaması, ya da kartla düğme üstünde herhangi bir hareket
+- **Menü:**
+  - **Klavye:** `1` (Web Shooter), `2` (Peak Slice) veya `←/→` + `Enter`
+  - **Fare:** Kartın üstüne gelip tıklama
+  - **Kart:** Bileği çevirerek nişangâhı kartın üstüne getir + herhangi bir büyü hareketi (`WEB`/`ICE`/`FIRE`)
+- **Web Shooter:**
+  - **Fare / Klavye:** Fare = nişan, `1` = `WEB` (yeşil), `2` = `ICE` (mavi), `3` = `FIRE` (kırmızı)
+  - **Kart:** Bilekle nişan al + büyü hareketi (`WEB` = örümcek koşucu, `ICE` = okçu büyücü mermisini yansıtma, `FIRE` = taş golem)
+- **Peak Slice:**
+  - **Fare / Kart:** Fareyi veya kart nişangâhını meyvelerin üzerinden hızla geçirerek kes; bombaya dokunma (`1`/`2`/`3` büyü tuşları ve kartın büyü hareketleri oyun sırasında yok sayılır)
+- **Ortak kontroller:**
+  - **`Space`:** Nişangâhı ekran ortasına al (her sahnede)
+  - **`Esc`:** Oyun seçim menüsüne dön
+  - **Oyun bitti ekranı:** `Enter` (Tekrar), `Esc` (Menü), `←/→` + `Enter`, fare tıklaması veya kartla düğmenin üstüne gelip herhangi bir büyü hareketi
+
+### Peak Slice kuralları
+
+- **Can:** Oyuncu **5 can** ile başlar (Web Shooter'da 3 can). Can 0 olunca oyun biter.
+- **Kesme:** Nişangâhın ardışık iki noktası arasındaki çizgi parçası meyveden geçiyor ve hızı en az **600 px/s** ise meyve kesilir (+10 px affedici kesme payı). Meyve puanları: karpuz 10, portakal 15, elma 20, limon 30.
+- **Bomba:** Kesilirse **1 can** gider (oyun hemen bitmez).
+- **Kaçan meyve:** Kesilmeden ekranın altından düşen her meyve **1 can** götürür.
+- **Kombo:** Aynı süpürmede (ardışık kesmeler arası ≤ 250 ms) **3 veya daha fazla** meyve kesilirse `meyve sayısı × 10` ek puan verilir.
+- **Zorluk:** Her **20 saniyede** bir seviye artar; doğum aralığı kısalır (1600 ms → en az 700 ms), bir atıştaki meyve sayısı artar (1 → en fazla 5) ve bomba olasılığı yükselir (%8 → en fazla %20).
+- **Rekor:** En yüksek skor tarayıcıda (`localStorage`) saklanır ve oyun seçim menüsünde gösterilir.
 
 ### Web Serial ve kayıt oynatma
 
 - **Karta bağlan**: Chrome veya Edge üzerinde (`http://localhost:8000`) 115200 baud Web Serial portu açar, açılır açılmaz DTR/RTS sinyallerini kapatır. Bağlantı koparsa uyarı gösterir ve fare/klavye çalışmaya devam eder.
 - **Kayıt aç**: Bir seri çıktı kaydını (ör. `samples/ornek_kayit.txt`) seri porttan geliyormuş gibi oynatır (her `AIM` = 20 ms). Kayıt oynatma sırasında karta komut gönderilmez.
-- **Kesme modu (`AIMMODE`)**: Kart bağlıyken Peak Slice sahnesine girildiğinde oyun karta `AIMMODE,FREE` gönderir (hızlı süpürmelerde nişan donmaz, hareket LED/buzzer tepkisi susar), çıkıldığında `AIMMODE,HOLD` gönderir. Kart bağlandığında veya resetlendiğinde (`BOOT`) istenen mod yeniden iletilir; onay gelmezse 1 sn arayla en fazla 3 kez tekrar denenir. Üst panelde nişan modu rozeti (`Nişan: Normal` / `Nişan: Serbest` / `Nişan: bekleniyor…` / `Nişan: onaysız`; kartsız modda `—`) görünür.
+- **Kesme modu (`AIMMODE`) ve nişan modu rozeti**: Kart bağlıyken Peak Slice sahnesine girildiğinde oyun karta `AIMMODE,FREE` gönderir (hızlı süpürmelerde nişan donmaz, kartın hareket LED/buzzer tepkisi susar), çıkıldığında `AIMMODE,HOLD` gönderir. Kart bağlandığında veya resetlendiğinde (`BOOT`) istenen mod otomatik yeniden iletilir; onay gelmezse 1 sn arayla en fazla 3 kez tekrar denenir. Üst paneldeki rozet durumu gösterir:
+
+| Rozet | Anlamı |
+|---|---|
+| `Nişan: Normal` | `AIMMODE,HOLD` kart tarafından onaylandı (menü ve Web Shooter: büyü hareketinde nişan donar, LED/buzzer açık) |
+| `Nişan: Serbest` | `AIMMODE,FREE` kart tarafından onaylandı (Peak Slice: hızlı süpürmede nişan donmaz, hareket LED/buzzer sessiz) |
+| `Nişan: bekleniyor…` | Komut karta gönderildi, onay bekleniyor (en fazla 3 deneme, 1 sn arayla) |
+| `Nişan: onaysız` | 3 denemede onay gelmedi (eski firmware veya bağlantı sorunu) |
+| `—` | Kartsız mod (fare/klavye veya kayıt oynatma) |
+
 - Üst çubukta giriş kaynağı (`Fare/klavye` | `Kart` | `Oynatma`), nişan modu rozeti, son `BOOT`/`CFG`/`CAL`/`ERR` satırı ve satır sayaçları (`Geçerli` / `Atlanan` / `Bozuk`) görünür.
 
 ## Testleri çalıştırma
