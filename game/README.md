@@ -29,7 +29,7 @@ Ardından Chrome veya Edge'de `http://localhost:8000` adresini açın.
 
 ## Testleri çalıştırma
 
-Saf mantık modülleri (`protocol.js`, `aim_map.js`, `input.js`'in `keyToHubEvent` fonksiyonu, `menu_logic.js`, `game_logic.js`, `scene_manager.js`, `serial.js`'in saf fonksiyonları, `effects.js`'in geometri fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
+Saf mantık modülleri (`protocol.js`, `aim_map.js`, `input.js`'in `keyToHubEvent` fonksiyonu, `menu_logic.js`, `game_logic.js`, `fruit_logic.js`, `scene_manager.js`, `serial.js`'in saf fonksiyonları, `effects.js`'in geometri fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
 
 ```powershell
 node --test "game/tests/*.test.js"
@@ -45,6 +45,7 @@ node --test "game/tests/*.test.js"
 - `serial.js` – Web Serial bağlantısı, parça parça bayt satır bölücü, protokol→olay köprüsü (`via: 'card'`) ve kayıt oynatma zamanlayıcısı.
 - `menu_logic.js` – Saf seçici (`createChooser`, `chooserHandle`) ve menü/oyun bitti düğme yerleşimleri (`createMenuLayout`, `createGameOverLayout`).
 - `game_logic.js` – Saf, tohumlu (deterministik) oyun mantığı (düşmanlar, büyüler, ICE kalkanı, bekleme, can/skor/dalga).
+- `fruit_logic.js` – Peak Slice saf, tohumlu oyun mantığı (parabolik meyve doğumu, bıçak izi, çizgi–daire kesme, hız eşiği, bomba, can, kombo, seviye/zorluk).
 - `render.js` – Canvas çizimi (düşmanlar, mermiler, ICE kalkanı, HUD, bekleme çubuğu, oyun bitti ekranı).
 - `effects.js` – Görsel efektler: kırmızı tuğla duvar (offscreen önbellek), WEB ipi ve inen ağ + koza, FIRE ateş topu/patlama, ICE buz parıltısı. Saf geometri fonksiyonları testlidir.
 - `scene_manager.js` – Saf sahne yöneticisi (`createSceneManager`): sahne kaydı, bir sonraki `update()` başında geçiş, olay ve çizim yönlendirme.
@@ -54,4 +55,4 @@ node --test "game/tests/*.test.js"
 - `main.js` – Oyun döngüsü (`requestAnimationFrame`, `dt`), Web Serial / oynatma bağlantısı, üst panel, alt ipucu ve sahne yöneticisi.
 - `index.html` – Sayfa iskeleti, bağlantı/oynatma düğmeleri, sistem satırı, sayaçlar ve sahneye göre güncellenen alt ipucu.
 - `samples/ornek_kayit.txt` – `docs/protocol.md` örneklerinden üretilmiş ~4 saniyelik örnek seri kayıt.
-- `tests/` – `protocol.js`, `aim_map.js`, `input.js`, `menu_logic.js`, `game_logic.js`, `scene_manager.js`, `serial.js` ve `effects.js` birim testleri.
+- `tests/` – `protocol.js`, `aim_map.js`, `input.js`, `menu_logic.js`, `game_logic.js`, `fruit_logic.js`, `scene_manager.js`, `serial.js` ve `effects.js` birim testleri.
