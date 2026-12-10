@@ -14,7 +14,9 @@
  *     açıkken) -> BOOT -> SELFTEST -> CALIBRATE -> MODE_LOG. Açılıştaki tek BOOT satırından
  *     sonra yalnızca 16 byte'lık ikili çerçeveler (raw_logger + uart_link_write_bytes) gider.
  *     LOG modu yüklenen kalibrasyonu kullanır; LOG'da NVS'e kaydetme yapılmaz.
- *   - Tam fault_monitor 2.6'nın kalan parçasındadır.
+ *   - Hata zinciri (iş 2.6): core/fault_monitor karar verir (veri yolu kurtarması, FAULT,
+ *     sensör yeniden kurulumu + WHO_AM_I, toparlanma, uzun FAULT'ta watchdog reset'i);
+ *     burada yalnızca eylemleri sürücülerle uygulanır (apply_fault_actions).
  *
  * Örnekleme yolunda vTaskDelay, meşgul döngü ve printf yoktur.
  * Metin satırları event_reporter + svc_report üzerinden, LOG çerçeveleri uart_link_write_bytes
@@ -37,6 +39,7 @@
 #include "app_mode.h"
 #include "calibration.h"
 #include "event_reporter.h"
+#include "fault_monitor.h"
 #include "gesture_detector.h"
 #include "gravity_filter.h"
 #include "i2c_bus.h"
@@ -83,6 +86,41 @@ static pattern_id_t sens_to_pattern(sensitivity_t s)
     }
 }
 
+/* ---------------- Hata izleme eylemleri ---------------- */
+
+/* Sensörü yeniden kurar ve kimliğini doğrular (FAULT'tan toparlanma; kablo geri takıldı) */
+static bool sensor_reinit(void)
+{
+    uint8_t id = 0;
+    const bool ok = (mpu6500_init() == ESP_OK) &&
+                    (mpu6500_read_who_am_i(&id) == ESP_OK) &&
+                    (id == (uint8_t)PD_WHO_AM_I_EXPECTED);
+    s_imu_ok = ok;
+    return ok;
+}
+
+/* fault_monitor'ün bu tick'teki kararlarını sabit sırayla uygular:
+ * ERR satırı -> veri yolu kurtarması -> sensör yeniden kurulumu -> watchdog reset isteği */
+static void apply_fault_actions(const fm_output_t *fm, bool *wdt_hold)
+{
+    if (fm->actions & FM_ACT_REPORT) {
+        report_out_t err_rep;
+        reporter_err(fm->fault, &err_rep); /* LOG modunda event_reporter susturur */
+        (void)svc_report_send(&err_rep);
+    }
+    if (fm->actions & FM_ACT_BUS_RECOVER) {
+        (void)i2c_bus_recover();
+    }
+    if (fm->actions & FM_ACT_SENSOR_REINIT) {
+        fault_monitor_reinit_result(sensor_reinit());
+    }
+    if (fm->actions & FM_ACT_WDT_RESET) {
+        /* Öneri Bölüm 8: kurtarılamayan hatada watchdog reset'i. Besleme durur, TG0 MWDT
+         * PD_WDT_TIMEOUT_MS sonra sistemi yeniden başlatır (BOOT satırında reset sebebi). */
+        *wdt_hold = true;
+    }
+}
+
 /* ---------------- 200 Hz örnekleme görevi (çekirdek 1) ---------------- */
 
 static void sampling_task(void *arg)
@@ -101,11 +139,10 @@ static void sampling_task(void *arg)
     uint32_t overruns = 0;          /* açılıştan beri kaçırılan tik, adet */
     uint32_t i2c_errors = 0;        /* açılıştan beri I2C okuma hatası, adet */
     uint32_t loop_max_us = 0;       /* son 1 s penceresindeki en uzun döngü süresi, µs */
-    uint8_t i2c_err_streak = 0;     /* art arda başarısız okuma sayısı, adet */
+    bool wdt_hold = false;          /* fault_monitor watchdog reset'i istedi: besleme durur */
     uint32_t last_nvs_errs = svc_settings_write_errors(); /* önceki NVS yazma hatası sayısı */
     bool is_boot_cal = true;        /* ilk otomatik kalibrasyon mu (OK'de NVS'e yazılmaz) */
     pd_tick_t stat_window_start = 0; /* tick */
-    pd_tick_t last_recover_tick = 0; /* tick */
 #ifdef CONFIG_PD_LOG_MODE_ENABLE
     const bool log_enabled = true;
 #else
@@ -139,6 +176,13 @@ static void sampling_task(void *arg)
         led_set(LED_ERR, true);
     }
 
+    /* Hata izleme: açılışta sensör yoksa/kimliği yanlışsa FAULT'tan başlanır; denemeler sürer,
+     * sensör gelince RUN'a geçilir (açılış FAULT'unda reset döngüsüne girilmez) */
+    fault_monitor_reset();
+    if (mode == MODE_FAULT) {
+        fault_monitor_force(FAULT_WHO_AM_I, now);
+    }
+
     /* TG0 MWDT (500 ms) döngü başlamadan hemen önce açılır */
     ESP_ERROR_CHECK(wdt_init());
 
@@ -151,6 +195,11 @@ static void sampling_task(void *arg)
 
         if (notified == 0u) {
             overruns++;
+            const fm_input_t miss_in = {.tick_missed = true,
+                                        .mode_is_run = (mode == MODE_RUN || mode == MODE_CALIBRATE)};
+            fm_output_t miss_fm;
+            fault_monitor_update(&miss_in, now, &miss_fm);
+            apply_fault_actions(&miss_fm, &wdt_hold);
             continue;
         }
         if (notified > 1u) {
@@ -164,22 +213,27 @@ static void sampling_task(void *arg)
         /* 2. Sensör ham okuması (14 byte burst) */
         imu_raw_t raw = {0};
         bool read_ok = false;
-        if (s_imu_ok) {
+        const bool read_attempted = s_imu_ok;
+        if (read_attempted) {
             if (mpu6500_read_raw(&raw) == ESP_OK) {
                 read_ok = true;
-                i2c_err_streak = 0;
             } else {
                 i2c_errors++;
-                if (i2c_err_streak < UINT8_MAX) {
-                    i2c_err_streak++;
-                }
-                if (mode == MODE_FAULT &&
-                    (pd_tick_t)(now - last_recover_tick) >= (pd_tick_t)PD_I2C_RECOVER_MIN_TICKS) {
-                    (void)i2c_bus_recover();
-                    last_recover_tick = now;
-                }
             }
         }
+
+        /* Hata izleme kararı ve eylemleri (kurtarma / yeniden kurulum / ERR / reset isteği).
+         * Yeniden kurulumun sonucu bir sonraki tick'in okumasını etkiler. */
+        const fm_input_t fm_in = {
+            .tick_missed    = false,
+            .read_attempted = read_attempted,
+            .read_ok        = read_ok,
+            .raw            = read_ok ? &raw : NULL,
+            .mode_is_run    = (mode == MODE_RUN || mode == MODE_CALIBRATE),
+        };
+        fm_output_t fm_out;
+        fault_monitor_update(&fm_in, now, &fm_out);
+        apply_fault_actions(&fm_out, &wdt_hold);
 
         /* 3. Birim dönüşümü (geçerli calib_t ile) */
         imu_sample_t sample = {0};
@@ -281,13 +335,8 @@ static void sampling_task(void *arg)
             uint8_t frame_buf[PD_FRAME_LEN];
             raw_logger_build(&log_in, frame_buf);
             (void)uart_link_write_bytes(frame_buf, sizeof frame_buf);
-
-            /* LOG'da FAULT yok; art arda I2C hatasında seyrek veri yolu kurtarması */
-            if (!read_ok && i2c_err_streak >= (uint8_t)PD_I2C_ERRORS_TO_RECOVER &&
-                (pd_tick_t)(now - last_recover_tick) >= (pd_tick_t)PD_I2C_RECOVER_MIN_TICKS) {
-                (void)i2c_bus_recover();
-                last_recover_tick = now;
-            }
+            /* LOG'da FAULT moduna geçilmez (app_mode); kurtarma ve yeniden kurulum yine
+             * fault_monitor kararıyla yukarıda yapılır, çerçeveler bit 5 ile gider. */
         }
 
         /* RUN'da kısa basış: hassasiyet değiştir + NVS kaydı + CFG satırı + geri bildirim */
@@ -314,8 +363,7 @@ static void sampling_task(void *arg)
             .cal_done         = cal_done,
             .cal_ok           = cal_ok,
             .btn              = btn,
-            .i2c_err_streak   = i2c_err_streak,
-            .sensor_ok        = read_ok,
+            .fault_active     = fault_monitor_active(),
             .log_requested    = log_requested,
             .log_enabled      = log_enabled,
         };
@@ -352,14 +400,11 @@ static void sampling_task(void *arg)
                 /* LOG'a girişte ayırt edici kısa geri bildirim: 3 kısa 1 kHz bip (PAT_SENS_HIGH) */
                 svc_feedback_play(PAT_SENS_HIGH, now);
             } else if (mode == MODE_FAULT) {
-                report_out_t err_rep;
+                /* ERR satırı, kurtarma ve yeniden kurulum bu tick'te fault_monitor eylemleriyle
+                 * (adım 2) zaten yapıldı; burada yalnızca mod ve geri bildirim */
                 reporter_set_mode(MODE_FAULT, now);
-                reporter_err(FAULT_I2C, &err_rep);
-                (void)svc_report_send(&err_rep);
                 svc_feedback_play(PAT_FAULT, now);
                 led_set(LED_ERR, true);
-                (void)i2c_bus_recover();
-                last_recover_tick = now;
             } else {
                 reporter_set_mode(mode, now);
             }
@@ -387,7 +432,9 @@ static void sampling_task(void *arg)
         }
 
         /* 9. Watchdog besleme, döngü süresi ölçümü ve 1 Hz STAT raporu */
-        wdt_feed();
+        if (!wdt_hold) {
+            wdt_feed();
+        }
 
         const int64_t elapsed_us = esp_timer_get_time() - t_start_us;
         if (elapsed_us > 0 && (uint32_t)elapsed_us > loop_max_us) {

@@ -215,6 +215,18 @@
 #define PD_SETTINGS_TASK_PRIO 2         /* düşük öncelik (sampling_task çekirdek 1'de 20) */
 #define PD_SETTINGS_TASK_CORE 0         /* çekirdek 0 (PRO CPU), örnekleme yolundan yalıtılmış */
 
+/* ---------------- Hata izleme (fault_monitor, 2.6) ---------------- */
+#define PD_FAULT_RETRY_MS 250                                    /* ms, FAULT'ta iki kurtarma + sensör yeniden kurulumu denemesi arası */
+#define PD_FAULT_RETRY_TICKS PD_MS_TO_TICKS(PD_FAULT_RETRY_MS)   /* tick, 50 (öneri: takınca 1 s içinde toparlanma) */
+#define PD_FAULT_RESET_MS 5000                                   /* ms, RUN'dan girilen FAULT bu kadar sürerse watchdog reset'i */
+#define PD_FAULT_RESET_TICKS PD_MS_TO_TICKS(PD_FAULT_RESET_MS)   /* tick, 1000 */
+#define PD_FAULT_REPORT_MIN_MS 1000                              /* ms, aynı uyarının (ERR,OVERRUN) iki gönderimi arası en az */
+#define PD_FAULT_REPORT_MIN_TICKS PD_MS_TO_TICKS(PD_FAULT_REPORT_MIN_MS) /* tick, 200 */
+
+#if (PD_FAULT_RETRY_MS % PD_TICK_MS) || (PD_FAULT_RESET_MS % PD_TICK_MS) || (PD_FAULT_REPORT_MIN_MS % PD_TICK_MS)
+#error "app_config.h: PD_FAULT_* süreleri 5 ms'nin katı olmalı"
+#endif
+
 #if (PD_STAT_PERIOD_MS % PD_TICK_MS) || (PD_I2C_RECOVER_MIN_MS % PD_TICK_MS)
 #error "app_config.h: PD_STAT_PERIOD_MS ve PD_I2C_RECOVER_MIN_MS 5 ms'nin katı olmalı"
 #endif
