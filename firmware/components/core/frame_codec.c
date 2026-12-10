@@ -200,3 +200,11 @@ int line_aim(char *buf, size_t size, int16_t yaw_ddeg, int16_t pitch_ddeg)
     int n = snprintf(buf, size, "AIM,%d,%d\n", (int)yaw_ddeg, (int)pitch_ddeg);
     return finish(n, size);
 }
+
+int line_aimmode(char *buf, size_t size, bool free)
+{
+    if (buf == NULL) {
+        return -1;
+    }
+    return finish(snprintf(buf, size, "AIMMODE,%s\n", free ? "FREE" : "HOLD"), size);
+}

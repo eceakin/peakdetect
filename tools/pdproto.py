@@ -11,9 +11,10 @@ Protokol değişirse aynı commit'te: docs/protocol.md + frame_codec.c + bu dosy
      3..14 ax, ay, az, gx, gy, gz  (int16, little-endian, ham LSB)
      15    byte 1..14'ün XOR'u
 
-2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT, AIM
+2) ASCII metin satırları: BOOT, EVT, CFG, CAL, ERR, STAT, AIM, AIMMODE
    AIM,<yaw>,<pitch>: 0.1° birimli nişan yönü (protocol.md Sürüm 2). Aralık dışı
    değer ValueError verir: yaw [AIM_YAW_MIN, AIM_YAW_MAX], pitch [AIM_PITCH_MIN, AIM_PITCH_MAX].
+   AIMMODE,<FREE|HOLD>: PC -> kart komut ve kart -> PC onay satırı (protocol.md Sürüm 4).
    ESP32 ROM açılış metni protokol dışıdır; is_rom_boot_line() onu tanır (ROM_BOOT_PREFIXES).
 """
 
@@ -204,7 +205,7 @@ class FrameParser:
 # 2) Metin satırları
 # ---------------------------------------------------------------------------
 
-_LINE_TYPE = re.compile(r"^(BOOT|EVT|CFG|CAL|ERR|STAT|AIM),")
+_LINE_TYPE = re.compile(r"^(BOOT|EVT|CFG|CAL|ERR|STAT|AIM|AIMMODE),")
 
 # ESP32 ROM açılış metninin satır başları (her resette gelir, yazılımla kapatılamaz).
 # Örnek: docs/test_records/2026-12-08_uart_boot.txt. Kalıp listesi yalnızca burada tutulur.
@@ -247,6 +248,7 @@ _PATTERNS = {
         rf"^STAT,(?P<loop_max_us>{_UINT}),(?P<overruns>{_UINT}),(?P<i2c_errors>{_UINT})$"
     ),
     "AIM": re.compile(rf"^AIM,(?P<yaw>{_INT}),(?P<pitch>{_INT})$"),
+    "AIMMODE": re.compile(r"^AIMMODE,(?P<mode>FREE|HOLD)$"),
 }
 _NUMERIC = {"peak_mg", "t_ms", "margin_pct", "bx", "by", "bz", "loop_max_us", "overruns",
             "i2c_errors", "yaw", "pitch"}

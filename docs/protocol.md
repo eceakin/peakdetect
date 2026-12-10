@@ -1,6 +1,6 @@
 # PeakDetect – UART Protokolü
 
-Sürüm: 3 · Firmware ile birebir aynı tutulur (Adım 11 kontrol listesi). Sürüm geçmişi belgenin sonunda.
+Sürüm: 4 · Firmware ile birebir aynı tutulur (Adım 11 kontrol listesi). Sürüm geçmişi belgenin sonunda.
 
 Bağlantı: UART0, DevKit'in USB köprüsü üzerinden, **115200 baud, 8N1**, akış kontrolü yok.
 
@@ -35,6 +35,7 @@ Demo derlemesinde ESP-IDF'in kendi açılış ve log mesajları kapatılır; por
 | ERR | `ERR,<fault>` | Hata algılanınca |
 | STAT | `STAT,<loop_max_us>,<overruns>,<i2c_errors>` | Saniyede bir, **yalnızca debug derlemesinde** |
 | AIM | `AIM,<yaw>,<pitch>` | RUN modunda her 4 tick'te bir (20 ms, 50 Hz). CALIBRATE, FAULT ve LOG'da gönderilmez |
+| AIMMODE | `AIMMODE,<mode>` | PC → kart komutu; kart işleyince aynı satırı onay olarak bir kez gönderir (RUN/FAULT'ta hemen, CALIBRATE'de RUN'a dönünce, LOG'da yok sayılır) |
 
 ### Alanlar
 
@@ -56,6 +57,7 @@ Demo derlemesinde ESP-IDF'in kendi açılış ve log mesajları kapatılır; por
 | `i2c_errors` | Açılıştan beri I²C hata sayısı |
 | `yaw` | Nişanın yatay açısı, **0.1°**, aralık **[-1800, 1799]**. + = sağa. +179.9°'yi geçince -180.0°'ye sarar (ve tersi) |
 | `pitch` | Nişanın dikey açısı, **0.1°**, aralık **[-900, 900]**. + = yukarı. Sınırlanır, sarmaz |
+| `mode` | Nişan dondurma modu: `HOLD` (varsayılan, açılış değeri) ya da `FREE` (kesme modu) |
 
 ### Örnekler
 
@@ -71,6 +73,8 @@ AIM,0,0
 AIM,-125,40
 AIM,-1800,-900
 AIM,1799,900
+AIMMODE,FREE
+AIMMODE,HOLD
 ```
 
 ### AIM satırı (nişan)
@@ -85,8 +89,8 @@ AIM,1799,900
 - Satırda **zaman alanı yoktur**. Alıcı bir `EVT` geldiğinde **ondan önce gelen son `AIM`**
   değerini kullanır. Aynı tick'te ikisi de üretilirse **önce `AIM`, sonra `EVT`** yazılır;
   böylece EVT o tick'in nişanını kullanır.
-- Firmware nişan değerini hareket sırasında dondurabilir (ayrıntısı `aim_tracker`'da); alıcı
-  her durumda EVT'den önceki son `AIM`'i kullanır.
+- Firmware nişan değerini hareket sırasında dondurabilir (`AIMMODE,HOLD`, ayrıntısı `aim_tracker`'da);
+  `AIMMODE,FREE` modunda dondurma kapalıdır. Alıcı her durumda EVT'den önceki son `AIM`'i kullanır.
 - Bir `BOOT` **ya da `CAL`** satırından sonra önceki `AIM` değerleri geçersizdir (sıfır noktası
   değişti). Alıcı yeni bir `AIM` gelene kadar nişanı bilinmiyor sayar.
 - Yaw farkı alınırken (ör. kayma düzeltmesi, ortalama) sarma açılır: fark yaw'la aynı yarı açık
@@ -95,6 +99,25 @@ AIM,1799,900
 - Bant genişliği: en uzun satır `AIM,-1800,-900\n` = 15 B. 15 B × 50 Hz = 750 B/s, 115200 baud
   8N1'in (yaklaşık 11 520 B/s) yaklaşık **%6,5**'i. Diğer satırlar seyrek olduğundan RUN modundaki
   toplam yük bunun çok az üstündedir.
+
+### PC → kart komutları (`AIMMODE`)
+
+- Biçim metin satırlarıyla aynıdır: yalnızca ASCII, virgülle ayrılmış, boşluksuz, tek `\n` ile
+  biter, `\n` dahil en fazla **64 byte**.
+- Kart gelen satırlarda `\r` karakterini yok sayar; bozuk, bilinmeyen ya da 64 byte'tan uzun
+  satırı sessizce atar (uzun satır bir sonraki `\n`'e kadar atlanır, sonraki geçerli satır normal
+  işlenir).
+- Tanımlı komutlar: `AIMMODE,FREE\n` (kesme modu: hızlı hareket, hareket penceresi ve doymuş örnek
+  nişanı dondurmaz; hareket algılandığında `EVT` gider ama hareket LED/buzzer tepkisi susar) ve
+  `AIMMODE,HOLD\n` (varsayılan: büyü hareketi sırasında nişanı dondurur, LED/buzzer tepkisi açık).
+- Onay (kart → PC): komut işlenince kart aynı satırı (`AIMMODE,FREE\n` ya da `AIMMODE,HOLD\n`)
+  bir kez geri gönderir. Aynı tick'te `AIM` satırı da varsa **önce `AIM`**, sonra `AIMMODE` gider.
+- Açılışta mod **`HOLD`**'dur ve NVS'e kaydedilmez. Kart yeniden başlarsa (`BOOT` satırı) PC
+  istediği modu yeniden gönderir.
+- Modlara göre davranış:
+  - **RUN** ve **FAULT**: komut hemen işlenir ve onay satırı gönderilir.
+  - **CALIBRATE**: mod kaydedilir, onay satırı cihaz **RUN'a dönünce** gider (`CAL` ve ilk `AIM`'den sonra).
+  - **LOG**: komut yok sayılır, onay gönderilmez (port yalnızca ikili çerçeve taşır).
 
 ---
 
@@ -154,3 +177,4 @@ Bu belgeyi değiştiren aynı commit'te `frame_codec` (C) ve `pdproto.py` (Pytho
 | 1 | İlk sürüm: BOOT, EVT, CFG, CAL, ERR, STAT satırları ve 16 byte'lık log çerçevesi |
 | 2 | AIM satırı eklendi (`AIM,<yaw>,<pitch>`, 0.1°, RUN'da 50 Hz). İkili çerçeve değişmedi |
 | 3 | Çerçeve `flags` bit 5 = sensör okuma hatası (eksenler önceki başarılı örnek, hiç yoksa 0). Ayrılmış bitler 7:5 → 7:6. Metin satırları değişmedi |
+| 4 | PC → kart komutu ve kart → PC onay satırı eklendi: `AIMMODE,FREE` / `AIMMODE,HOLD`. İkili çerçeve değişmedi |

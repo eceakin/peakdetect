@@ -59,6 +59,7 @@ pd_add_test(test_app_mode)
 pd_add_test(test_fault_monitor)
 pd_add_test(test_raw_logger)
 pd_add_test(test_settings_codec)
+pd_add_test(test_cmd_parser)
 
 # --- Komut satırı programları ---
 add_executable(replay replay_main.c)            # replay <csv> [--sens] [--all] [-o]

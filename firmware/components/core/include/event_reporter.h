@@ -19,6 +19,7 @@
  *   CAL    |      ✓        |  ✓  |     ✓     |   ✓   |  -
  *   ERR    |      ✓        |  ✓  |     ✓     |   ✓   |  -   (LOG'da ikili akış bozulmasın)
  *   STAT   |      ✓        |  ✓  |     ✓     |   ✓   |  -   (ayrıca yalnızca stat_enabled ise)
+ *   AIMMODE|      ✓        |  ✓  |     ✓     |   ✓   |  -   (onay satırı; LOG'da yok)
  *
  * AIM takvimi:
  *   - RUN'a her girişte (reporter_set_mode ile geçiş) ilk RUN tick'inde hemen bir AIM gider;
@@ -70,6 +71,7 @@ void reporter_cfg(sensitivity_t level, report_out_t *out);
 void reporter_cal(bool ok, const int16_t bias[3], report_out_t *out);
 void reporter_err(fault_t fault, report_out_t *out);
 void reporter_stat(uint32_t loop_max_us, uint32_t overruns, uint32_t i2c_errors, report_out_t *out);
+void reporter_aimmode(bool free, report_out_t *out);
 
 /* Biçimlendirilemediği için atılan satır sayısı (frame_codec -1 döndürdü: aralık dışı
  * AIM, geçersiz hassasiyet vb.). Bir hata belirtisidir; STAT/test için. */

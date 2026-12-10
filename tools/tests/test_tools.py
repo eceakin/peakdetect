@@ -248,6 +248,11 @@ class TestLines(unittest.TestCase):
         ("AIM,1799,900\n", "AIM", {"yaw": 1799, "pitch": 900}),
         ("AIM,-1800,900\n", "AIM", {"yaw": -1800, "pitch": 900}),
         ("AIM,-0,0", "AIM", {"yaw": 0}),  # -0, var olan _INT ile tutarlı olarak kabul
+        # AIMMODE (Sürüm 4: PC -> kart komut ve kart -> PC onay)
+        ("AIMMODE,FREE\n", "AIMMODE", {"mode": "FREE"}),
+        ("AIMMODE,HOLD\n", "AIMMODE", {"mode": "HOLD"}),
+        ("AIMMODE,FREE\r\n", "AIMMODE", {"mode": "FREE"}),
+        ("AIMMODE,HOLD", "AIMMODE", {"mode": "HOLD"}),
     ]
     INVALID = [
         "EVT,FIRE,2310,48215",          # alan eksik
@@ -278,6 +283,15 @@ class TestLines(unittest.TestCase):
         "AIM,0,901",                    # pitch üst sınırın bir üstü
         "AIM,0,-901",                   # pitch alt sınırın bir altı
         "AIM,32767,0",                  # int16 ucu, aralık dışı
+        # AIMMODE (Sürüm 4)
+        "AIMMODE",
+        "AIMMODE,",
+        "AIMMODE,free",                 # küçük harf
+        "aimmode,FREE",                 # küçük harf
+        "AIMMODE,AUTO",                 # bilinmeyen mod
+        "AIMMODE,FREE,1",               # fazla alan
+        "AIMMODE, FREE",                # boşluk
+        "AIMMODE,HOLD ",                # sonda boşluk
     ]
 
     def test_valid_lines(self):
@@ -614,6 +628,117 @@ class TestEventCheck(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(event_check.main([str(f), "--expect", "AIM=1"]), 0)
                 self.assertEqual(event_check.main([str(f), "--expect", "AIM=2"]), 1)
+
+    # ----- AIMMODE onayı, sabit AIM serisi ve --send (Sürüm 4) -----
+
+    def test_aimmode_ack_and_expect(self):
+        lines = [
+            "BOOT,0.1.0,POWERON,0x70\n",
+            "AIM,0,0\n",
+            "AIMMODE,FREE\n",
+            "AIM,10,5\n",
+            "AIMMODE,HOLD\n",
+        ]
+        r = event_check.check_lines(lines)
+        self.assertEqual(r.by_type["AIMMODE"], 2)
+        text, ok = event_check.report(r, {"AIMMODE": 2})
+        self.assertTrue(ok)
+        self.assertIn("aimmode onay  : 2", text)
+        self.assertTrue(text.isascii())
+
+    def test_aim_same_streak_file_and_live(self):
+        # Dosya modu: 4 ardışık aynı AIM -> nominal 3 * 0.02 = 0.06 s
+        lines = [
+            "AIM,0,0\n",
+            "AIM,10,20\n",
+            "AIM,10,20\n",
+            "AIM,10,20\n",
+            "AIM,10,20\n",
+            "AIM,15,20\n",
+            "AIM,15,20\n",
+        ]
+        r = event_check.check_lines(lines)
+        self.assertEqual(r.aim_max_same, 4)
+        self.assertAlmostEqual(r.aim_max_same_s(), 0.06)
+        text, ok = event_check.report(r, {})
+        self.assertTrue(ok)
+        self.assertIn("aim sabit seri: 4 satir (0.06 s)", text)
+
+        # BOOT / CAL seriyi böler
+        r2 = event_check.check_lines(["AIM,0,0", "AIM,0,0", "CAL,OK,0,0,0", "AIM,0,0", "AIM,0,0"])
+        self.assertEqual(r2.aim_max_same, 2)
+
+        # Canlı mod: gerçek zaman aralığı ölçülür
+        items = [
+            ("AIM,5,5", 1.00),
+            ("AIM,5,5", 1.02),
+            ("AIM,5,5", 1.04),
+            ("AIM,5,5", 1.06),
+            ("AIM,5,5", 1.08),
+            ("AIM,6,5", 1.10),
+        ]
+        r_live = self.timed(items)
+        self.assertEqual(r_live.aim_max_same, 5)
+        self.assertAlmostEqual(r_live.aim_max_same_s(), 0.08)
+        text_live, _ = event_check.report(r_live, {})
+        self.assertIn("aim sabit seri: 5 satir (0.08 s)", text_live)
+
+    def test_read_serial_send_after_boot(self):
+        written = []
+        raw_lines = iter([
+            b"ets Jul 29 2019 12:21:46\n",
+            b"BOOT,0.1.0,POWERON,0x68\n",
+            b"AIMMODE,FREE\n",
+        ])
+
+        class FakeSerial:
+            def open(self): pass
+            def close(self): pass
+            def readline(self): return next(raw_lines, b"")
+            def write(self, data): written.append(data)
+
+        t = [0.0]
+
+        def fake_monotonic():
+            val = t[0]
+            t[0] += 0.1
+            return val
+
+        fake_serial_mod = SimpleNamespace(Serial=FakeSerial)
+        with mock.patch.dict(sys.modules, {"serial": fake_serial_mod}), \
+                mock.patch.object(event_check, "time", SimpleNamespace(monotonic=fake_monotonic)):
+            got = list(event_check.read_serial(
+                "COM9", 115200, seconds=0.5, echo=False,
+                send_lines=["AIMMODE,FREE", "AIMMODE,HOLD"]))
+        self.assertEqual(written, [b"AIMMODE,FREE\n", b"AIMMODE,HOLD\n"])
+        self.assertIn("AIMMODE,FREE\n", got)
+
+    def test_read_serial_send_after_fallback_timeout(self):
+        written = []
+        raw_lines = iter([b"AIM,0,0\n", b"AIM,1,0\n", b"AIM,2,0\n", b"AIM,3,0\n"])
+
+        class FakeSerial:
+            def open(self): pass
+            def close(self): pass
+            def readline(self): return next(raw_lines, b"")
+            def write(self, data): written.append(data)
+
+        # t_open=0.0, sonra her çağrıda +0.5 s -> 1.5 s'de fallback tetiklenir (BOOT yok)
+        times = iter([0.0, 0.2, 0.6, 0.8, 1.2, 1.6, 1.8, 2.5, 3.0])
+
+        fake_serial_mod = SimpleNamespace(Serial=FakeSerial)
+        with mock.patch.dict(sys.modules, {"serial": fake_serial_mod}), \
+                mock.patch.object(event_check, "time", SimpleNamespace(monotonic=lambda: next(times, 9.0))):
+            list(event_check.read_serial(
+                "COM9", 115200, seconds=2.0, echo=False, send_lines=["AIMMODE,FREE"]))
+        self.assertEqual(written, [b"AIMMODE,FREE\n"])
+
+    def test_send_rejected_in_file_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "k.txt"
+            f.write_text("AIM,0,0\n", encoding="ascii")
+            with self.assertRaises(SystemExit), mock.patch("sys.stderr", io.StringIO()):
+                event_check.main([str(f), "--send", "AIMMODE,FREE"])
 
 
 # ===========================================================================

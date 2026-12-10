@@ -45,6 +45,7 @@ static bool s_frozen;
 static uint16_t s_calm;                 /* donukken art arda sakin örnek sayısı */
 static bool s_has_ref;                  /* yaw sıfır noktası alındı mı (reset sonrası ilk örnek) */
 static bool s_has_pitch_ref;            /* pitch sıfır noktası alındı mı (ilk geçerli örnek) */
+static bool s_free;                     /* true = FREE (kesme modu, dondurma kapalı); açılışta false (HOLD) */
 
 static int32_t abs32(int32_t v)
 {
@@ -145,6 +146,29 @@ static aim_state_t hist_oldest(void)
     return s_hist[idx];
 }
 
+static void unfreeze(void)
+{
+    /* Çözül: hareket öncesi yöne dön, geçmişi bu noktadan yeniden başlat */
+    s_frozen = false;
+    s_calm = 0;
+    s_cur = s_held;
+    s_hist_count = 0;
+    hist_push(&s_cur);
+}
+
+void aim_set_free(bool free)
+{
+    if (free != s_free && s_frozen) {
+        unfreeze();
+    }
+    s_free = free;
+}
+
+bool aim_is_free(void)
+{
+    return s_free;
+}
+
 static void make_output(const aim_state_t *st, aim_t *out)
 {
     /* q -> 0.1°; bölme sıfıra doğru keser, wrap sonrası değer aralıkta kalır */
@@ -166,7 +190,7 @@ void aim_update(const imu_sample_t *s, bool window_open, aim_t *out)
     }
 
     const int32_t w_sum = abs32(s->w[AX_X]) + abs32(s->w[AX_Y]) + abs32(s->w[AX_Z]);
-    const bool fast = window_open || s->saturated || (w_sum > PD_AIM_FREEZE_W);
+    const bool fast = !s_free && (window_open || s->saturated || (w_sum > PD_AIM_FREEZE_W));
 
     if (!s_frozen && fast) {
         s_frozen = true;
@@ -177,11 +201,7 @@ void aim_update(const imu_sample_t *s, bool window_open, aim_t *out)
     if (s_frozen) {
         s_calm = fast ? 0 : (uint16_t)(s_calm + 1);
         if (s_calm >= PD_AIM_CALM_TICKS) {
-            /* Çözül: hareket öncesi yöne dön, geçmişi bu noktadan yeniden başlat */
-            s_frozen = false;
-            s_cur = s_held;
-            s_hist_count = 0;
-            hist_push(&s_cur);
+            unfreeze();
         }
         make_output(&s_held, out);
         return;
