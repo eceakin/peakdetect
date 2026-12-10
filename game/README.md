@@ -30,7 +30,7 @@ Ardından Chrome veya Edge'de `http://localhost:8000` adresini açın.
 
 ## Testleri çalıştırma
 
-Saf mantık modülleri (`protocol.js`, `aim_map.js`, `game_logic.js`, `serial.js`'in saf fonksiyonları, `effects.js`'in geometri fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
+Saf mantık modülleri (`protocol.js`, `aim_map.js`, `game_logic.js`, `scene_manager.js`, `serial.js`'in saf fonksiyonları, `effects.js`'in geometri fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
 
 ```powershell
 node --test "game/tests/*.test.js"
@@ -47,7 +47,9 @@ node --test "game/tests/*.test.js"
 - `game_logic.js` – Saf, tohumlu (deterministik) oyun mantığı (düşmanlar, büyüler, ICE kalkanı, bekleme, can/skor/dalga).
 - `render.js` – Canvas çizimi (düşmanlar, mermiler, ICE kalkanı, HUD, bekleme çubuğu, oyun bitti ekranı).
 - `effects.js` – Görsel efektler: kırmızı tuğla duvar (offscreen önbellek), WEB ipi ve inen ağ + koza, FIRE ateş topu/patlama, ICE buz parıltısı. Saf geometri fonksiyonları testlidir.
-- `main.js` – Oyun döngüsü (`requestAnimationFrame`, `dt`), Web Serial / oynatma bağlantısı ve olay akışı.
+- `scene_manager.js` – Saf sahne yöneticisi (`createSceneManager`): sahne kaydı, bir sonraki `update()` başında geçiş, olay ve çizim yönlendirme.
+- `shooter_scene.js` – Mevcut Web Shooter oyununu sahne arayüzüne saran modül (`createShooterScene`).
+- `main.js` – Oyun döngüsü (`requestAnimationFrame`, `dt`), Web Serial / oynatma bağlantısı, üst panel ve sahne yöneticisi.
 - `index.html` – Sayfa iskeleti, bağlantı/oynatma düğmeleri, sistem satırı ve sayaçlar.
 - `samples/ornek_kayit.txt` – `docs/protocol.md` örneklerinden üretilmiş ~4 saniyelik örnek seri kayıt.
-- `tests/` – `protocol.js`, `aim_map.js`, `game_logic.js`, `serial.js` ve `effects.js` birim testleri.
+- `tests/` – `protocol.js`, `aim_map.js`, `game_logic.js`, `scene_manager.js`, `serial.js` ve `effects.js` birim testleri.
