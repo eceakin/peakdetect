@@ -1,10 +1,9 @@
-// main.js - Ekran oyunu dongusu: giris merkezi, Web Serial, kayit oynatma, game_logic ve Canvas cizimi.
+// main.js - Ekran oyunu dongusu: giris merkezi, Web Serial, kayit oynatma ve sahne yoneticisi.
 
 import { createAimMapper } from './aim_map.js';
-import { createGame, update } from './game_logic.js';
 import { createInputHub, attachMouseKeyboard } from './input.js';
-import { resetEffects, tickEffects } from './effects.js';
-import { renderScene } from './render.js';
+import { createSceneManager } from './scene_manager.js';
+import { createShooterScene } from './shooter_scene.js';
 import {
   buildReplaySchedule,
   createReplayPlayer,
@@ -30,16 +29,9 @@ const replayBtn = document.getElementById('btn-replay');
 const replayStopBtn = document.getElementById('btn-replay-stop');
 const replayFileInput = document.getElementById('file-replay');
 
-let state = createGame(Date.now() >>> 0, {
-  width: canvas.width,
-  height: canvas.height,
-});
-
-const aimMapper = createAimMapper({ width: state.width, height: state.height });
+const aimMapper = createAimMapper({ width: canvas.width, height: canvas.height });
 const inputHub = createInputHub('Fare/klavye');
 attachMouseKeyboard(canvas, inputHub);
-
-const pendingEvents = [];
 
 function updateSourceUI(source) {
   inputHub.setSource(source);
@@ -199,40 +191,23 @@ replayFileInput.addEventListener('change', async () => {
   activeReplayPlayer.start();
 });
 
-// --- Ortak olay dinleyicisi ---
+// --- Sahne yoneticisi ve ortak olay dinleyicisi ---
 
-let latestAim = { x: state.aim.x, y: state.aim.y };
+const sceneManager = createSceneManager({
+  inputHub,
+  aimMapper,
+  width: canvas.width,
+  height: canvas.height,
+  ui: {
+    setLastEvent: updateLastEventText,
+  },
+});
+
+sceneManager.register(createShooterScene());
+sceneManager.switchTo('shooter');
 
 inputHub.subscribe((ev) => {
-  if (ev.type === 'aim') {
-    latestAim = { x: ev.x, y: ev.y };
-    pendingEvents.push({ type: 'aim', x: ev.x, y: ev.y });
-    updateLastEventText(`AIM (${Math.round(ev.x)}, ${Math.round(ev.y)})`);
-  } else if (ev.type === 'spell') {
-    const hasCoords = Number.isFinite(ev.x) && Number.isFinite(ev.y);
-    if (hasCoords) {
-      pendingEvents.push({ type: 'spell', gesture: ev.gesture, x: ev.x, y: ev.y });
-    } else {
-      pendingEvents.push({ type: 'spell', gesture: ev.gesture });
-    }
-    const displayX = hasCoords ? ev.x : latestAim.x;
-    const displayY = hasCoords ? ev.y : latestAim.y;
-    updateLastEventText(
-      `SPELL ${ev.gesture} → (${Math.round(displayX)}, ${Math.round(displayY)})`,
-    );
-  } else if (ev.type === 'recenter') {
-    const pos = aimMapper.recenter();
-    latestAim = { x: pos.x, y: pos.y };
-    pendingEvents.push({ type: 'aim', x: pos.x, y: pos.y });
-    updateLastEventText('Ortalandı (Space)');
-  } else if (ev.type === 'restart') {
-    if (state.gameOver) {
-      latestAim = { x: state.width / 2, y: state.height / 2 };
-      pendingEvents.push({ type: 'restart', seed: Date.now() >>> 0 });
-      resetEffects();
-      updateLastEventText('Oyun yeniden başlatıldı (Enter)');
-    }
-  }
+  sceneManager.handleEvent(ev);
 });
 
 let lastFrameMs = performance.now();
@@ -241,10 +216,8 @@ function step(nowMs) {
   const dtMs = Math.min(Math.max(nowMs - lastFrameMs, 0), MAX_DT_MS);
   lastFrameMs = nowMs;
 
-  const events = pendingEvents.splice(0, pendingEvents.length);
-  update(state, dtMs, events);
-  tickEffects(dtMs);
-  renderScene(ctx, state);
+  sceneManager.update(dtMs);
+  sceneManager.render(ctx);
   requestAnimationFrame(step);
 }
 

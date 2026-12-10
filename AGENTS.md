@@ -65,6 +65,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - fault_monitor (2.6): hata zinciri core'da karar veriyor – 3 hata → veri yolu kurtarması, +3 → FAULT (ERR + sarı LED),
   1 s aynı örnek → STUCK, döngü aşımı → ERR,OVERRUN; FAULT'ta 250 ms'de bir kurtarma + yeniden kurulum + WHO_AM_I,
   RUN'dan girilen FAULT 5 s sürerse watchdog reset'i; açılışta sensör yoksa da denemeler sürer.
+- G1 (sahne yöneticisi): `game/scene_manager.js` ve `shooter_scene.js` eklendi, mevcut oyun sahneye taşındı (54 oyun testi).
 - Sıradaki işler: Adım 8 kayıt günü (bileklik), eşik ayarı (M4); demo derlemesi; 14 sistem testi kaydı ve rapor.
 - Bu bölümü her kilometre taşında güncelleyin.
 
