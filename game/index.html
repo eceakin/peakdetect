@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
   <title>PeakDetect – Ekran Oyunu</title>
   <style>
     :root {
@@ -168,13 +169,8 @@
 
   <canvas id="game-canvas" width="960" height="600"></canvas>
 
-  <div class="hint">
-    Fare: nişan ·
-    <span class="web">1: WEB (Örümcek)</span> ·
-    <span class="ice">2: ICE (Büyücü kalkanı)</span> ·
-    <span class="fire">3: FIRE (Golem)</span> ·
-    Space: ortala ·
-    Enter: yeniden başlat
+  <div id="game-hint" class="hint">
+    1/2 ya da ←/→ + Enter · fare tıkla · kart: nişanla + herhangi bir hareket
   </div>
 
   <script type="module" src="./main.js"></script>

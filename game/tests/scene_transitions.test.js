@@ -1,0 +1,263 @@
+// scene_transitions.test.js - Gercek sahnelerle (menu, shooter, fruit) gecis,
+// olay sizintisi, recenter ve yeniden giris temizligi entegrasyon testleri.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createSceneManager } from '../scene_manager.js';
+import { createMenuScene } from '../menu_scene.js';
+import { createShooterScene } from '../shooter_scene.js';
+import { createFruitScene } from '../fruit_scene.js';
+import { createMenuLayout } from '../menu_logic.js';
+import { getLandedWebs, resetEffects, resetWallCache } from '../effects.js';
+
+const W = 960;
+const H = 600;
+
+function makeMockCtx() {
+  const texts = [];
+  const noop = () => {};
+  return {
+    texts,
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    globalAlpha: 1,
+    save: noop,
+    restore: noop,
+    translate: noop,
+    rotate: noop,
+    scale: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    bezierCurveTo: noop,
+    arc: noop,
+    ellipse: noop,
+    rect: noop,
+    clip: noop,
+    fill: noop,
+    stroke: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    clearRect: noop,
+    setLineDash: noop,
+    drawImage: noop,
+    createRadialGradient: () => ({ addColorStop: noop }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    fillText(text) {
+      texts.push(String(text));
+    },
+  };
+}
+
+function renderWithMockDom(mgr) {
+  const ctx = makeMockCtx();
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => makeMockCtx(),
+    }),
+  };
+  try {
+    mgr.render(ctx);
+  } finally {
+    if (prevDoc === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = prevDoc;
+    }
+    resetWallCache();
+  }
+  return ctx;
+}
+
+function setupScenes() {
+  const lastEvents = [];
+  const hints = [];
+  let recenterCount = 0;
+
+  const aimMapper = {
+    recenter() {
+      recenterCount += 1;
+      return { x: W / 2, y: H / 2 };
+    },
+  };
+
+  const mgr = createSceneManager({
+    aimMapper,
+    width: W,
+    height: H,
+    ui: {
+      setLastEvent: (text) => lastEvents.push(text),
+      setHint: (text) => hints.push(text),
+    },
+  });
+
+  mgr.register(createMenuScene());
+  mgr.register(createShooterScene());
+  mgr.register(createFruitScene());
+  mgr.switchTo('menu');
+  mgr.update(16);
+
+  return {
+    mgr,
+    lastEvents,
+    hints,
+    getRecenterCount: () => recenterCount,
+  };
+}
+
+test('menude 1 tusuna basinca Web Shooter acilir, recenter cagrilir ve WEB buyusu sizmaz', () => {
+  const { mgr, lastEvents, getRecenterCount } = setupScenes();
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.equal(getRecenterCount(), 0);
+
+  lastEvents.length = 0;
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  // Gecis sonraki update basinda uygulanir
+  assert.equal(mgr.getActiveName(), 'menu');
+
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'shooter');
+  assert.equal(getRecenterCount(), 1, 'oyuna giriste aimMapper.recenter() cagrilmali');
+  assert.equal(
+    lastEvents.some((msg) => msg.startsWith('SPELL')),
+    false,
+    'menudeki 1 tusu Web Shooter sahnesine SPELL olarak sizmamali',
+  );
+
+  const ctx = renderWithMockDom(mgr);
+  assert.ok(ctx.texts.includes('BÜYÜ HAZIR'), 'ilk karede bekleme (cooldown) baslamamis olmali');
+});
+
+test('menude kart hareketi ile Web Shooter acilinca buyu olayi oyuna sizmaz', () => {
+  const { mgr, lastEvents, getRecenterCount } = setupScenes();
+  const shooterCard = createMenuLayout(W, H)[0].rect;
+  const cx = shooterCard.x + shooterCard.w / 2;
+  const cy = shooterCard.y + shooterCard.h / 2;
+
+  mgr.handleEvent({ type: 'aim', x: cx, y: cy });
+  lastEvents.length = 0;
+  mgr.handleEvent({ type: 'spell', gesture: 'FIRE', via: 'card', x: cx, y: cy });
+  mgr.update(16);
+
+  assert.equal(mgr.getActiveName(), 'shooter');
+  assert.equal(getRecenterCount(), 1);
+  assert.equal(
+    lastEvents.some((msg) => msg.startsWith('SPELL')),
+    false,
+    'kart hareketi Web Shooter sahnesine sizmamali',
+  );
+
+  const ctx = renderWithMockDom(mgr);
+  assert.ok(ctx.texts.includes('BÜYÜ HAZIR'));
+});
+
+test('Esc hem Web Shooter hem Peak Slice sahnesinden menuye dondurur; fruit girisinde recenter cagrilir', () => {
+  const { mgr, getRecenterCount } = setupScenes();
+
+  // 2 -> Peak Slice
+  mgr.handleEvent({ type: 'spell', gesture: 'ICE', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'fruit');
+  assert.equal(getRecenterCount(), 1);
+
+  // Esc -> menu
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+
+  // 1 -> Web Shooter
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'shooter');
+  assert.equal(getRecenterCount(), 2);
+
+  // Esc -> menu
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+});
+
+test('Web Shooter sahnesine tekrar girince eski cooldown, bekleyen olay ve efektler sifirlanir', () => {
+  resetEffects();
+  const { mgr } = setupScenes();
+
+  // Web Shooter'a gir ve bir buyu at (cooldown baslasin)
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(16);
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(16);
+
+  const ctxBusy = renderWithMockDom(mgr);
+  assert.ok(
+    ctxBusy.texts.some((t) => t.startsWith('BEKLEME')),
+    'buyu sonrasi bekleme baslamis olmali',
+  );
+
+  // WEB agi inene kadar ilerletip cizerek efekt biriktir, ardindan bekleyen buyu + Esc ile cik
+  mgr.update(300);
+  renderWithMockDom(mgr);
+  assert.ok(getLandedWebs().length >= 1, 'inen WEB agi efekt listesine eklenmis olmali');
+  mgr.handleEvent({ type: 'spell', gesture: 'FIRE', via: 'key' });
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.equal(getLandedWebs().length, 0, 'exit() efektleri temizlemeli');
+
+  // Tekrar Web Shooter'a gir -> yeni oyun, bekleme yok, efekt yok
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'shooter');
+  assert.equal(getLandedWebs().length, 0);
+
+  const ctxFresh = renderWithMockDom(mgr);
+  assert.ok(ctxFresh.texts.includes('BÜYÜ HAZIR'), 'tekrar giriste yeni oyun temiz baslamali');
+});
+
+test('Web Shooter oyun bitti ekraninda via:key yok sayilir, Enter yeniden baslatir, Esc menuye doner', () => {
+  const { mgr } = setupScenes();
+
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'shooter');
+
+  // Hic buyu atmadan zaman ilerlet -> dusmanlar ulasip 3 cani bitirir (gameOver = true)
+  let isGameOver = false;
+  for (let i = 0; i < 600; i += 1) {
+    mgr.update(100);
+    const ctx = renderWithMockDom(mgr);
+    if (ctx.texts.includes('OYUN BİTTİ')) {
+      isGameOver = true;
+      break;
+    }
+  }
+  assert.equal(isGameOver, true, 'oyun bitmeli');
+
+  // Klavye 1/2/3 (via:key) oyun bitti ekraninda yok sayilir
+  for (const gesture of ['WEB', 'ICE', 'FIRE']) {
+    mgr.handleEvent({ type: 'spell', gesture, via: 'key' });
+    mgr.update(16);
+    assert.equal(mgr.getActiveName(), 'shooter');
+    const ctx = renderWithMockDom(mgr);
+    assert.ok(ctx.texts.includes('OYUN BİTTİ'), `via:key ${gesture} oyunu yeniden baslatmamali`);
+  }
+
+  // Enter -> yeniden baslar
+  mgr.handleEvent({ type: 'restart' });
+  mgr.update(16);
+  const ctxRestarted = renderWithMockDom(mgr);
+  assert.equal(ctxRestarted.texts.includes('OYUN BİTTİ'), false, 'Enter ile yeni oyun baslamali');
+
+  // Esc -> menuye doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+});

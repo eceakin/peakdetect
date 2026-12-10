@@ -131,6 +131,7 @@ test('EVT ondan onceki son AIM konumunu kullanir (ayni karede gelen sonraki AIM 
   assert.deepEqual(spellEv, {
     type: 'spell',
     gesture: 'FIRE',
+    via: 'card',
     x: 680,
     y: 200,
   });
@@ -171,7 +172,7 @@ test('BOOT sonrasi AIM gelmeden gelen EVT eski (pre-BOOT) konumu tasimaz', () =>
   proc.processLine('BOOT,0.1.0,POWERON,0x70');
   proc.processLine('EVT,ICE,1450,500,20');
 
-  assert.deepEqual(events.at(-1), { type: 'spell', gesture: 'ICE' });
+  assert.deepEqual(events.at(-1), { type: 'spell', gesture: 'ICE', via: 'card' });
 });
 
 test('satir sayaclari (gecerli/atlanan/bozuk) ve son sistem satiri dogru izlenir', () => {

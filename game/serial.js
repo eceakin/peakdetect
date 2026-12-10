@@ -155,11 +155,12 @@ export function createSerialProcessor({
             onEvent({
               type: 'spell',
               gesture: parsed.gesture,
+              via: 'card',
               x: aimState.x,
               y: aimState.y,
             });
           } else {
-            onEvent({ type: 'spell', gesture: parsed.gesture });
+            onEvent({ type: 'spell', gesture: parsed.gesture, via: 'card' });
           }
         }
       }

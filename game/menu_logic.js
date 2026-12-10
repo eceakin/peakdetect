@@ -1,0 +1,190 @@
+// menu_logic.js - Saf secici (menu ve oyun bitti ekranlari icin) ve yerlesim hesaplayici.
+// DOM/Canvas bagimliligi yoktur; Node.js ile dogrudan test edilir.
+
+export const MENU_CARD_WIDTH = 340;       // px - menu karti genisligi
+export const MENU_CARD_HEIGHT = 250;      // px - menu karti yuksekligi
+export const MENU_CARD_GAP = 48;          // px - iki menu karti arasi bosluk
+export const MENU_CARD_Y_OFFSET = 18;     // px - menu kartlarinin dikey merkezden kaymasi
+
+export const GAMEOVER_BTN_WIDTH = 210;    // px - oyun bitti dugmesi genisligi
+export const GAMEOVER_BTN_HEIGHT = 52;    // px - oyun bitti dugmesi yuksekligi
+export const GAMEOVER_BTN_GAP = 28;       // px - oyun bitti dugmeleri arasi bosluk
+export const GAMEOVER_BTN_Y_OFFSET = 76;  // px - oyun bitti dugmelerinin merkezden asagi kaymasi
+
+const CARD_GESTURES = new Set(['WEB', 'ICE', 'FIRE']);
+
+const KEY_GESTURE_INDEX = Object.freeze({
+  WEB: 0,
+  ICE: 1,
+});
+
+/**
+ * (x, y) noktasi verilen dikdortgenin icinde (kenarlar dahil) mi?
+ */
+export function pointInRect(x, y, rect) {
+  if (!rect || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  return (
+    x >= rect.x &&
+    x <= rect.x + rect.w &&
+    y >= rect.y &&
+    y <= rect.y + rect.h
+  );
+}
+
+function findItemAt(items, x, y) {
+  for (let i = 0; i < items.length; i += 1) {
+    if (pointInRect(x, y, items[i].rect)) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Genel secici durumu olusturur.
+ * items: [{ id, rect: { x, y, w, h }, ... }]
+ * options.allowKeyShortcuts: true ise klavye 1/2 (WEB/ICE) dogrudan 1./2. ogeyi secer (menu).
+ *                            false ise via:'key' buyu olaylari yok sayilir (oyun bitti).
+ */
+export function createChooser(items, { allowKeyShortcuts = true } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  return {
+    items: list,
+    focusedIndex: list.length > 0 ? 0 : -1,
+    hoveredIndex: -1,
+    allowKeyShortcuts: Boolean(allowKeyShortcuts),
+  };
+}
+
+/**
+ * Tek bir hub olayini seciciye uygular.
+ * Secim yapildiysa secilen ogenin id'sini, yapilmadiysa null doner.
+ */
+export function chooserHandle(state, ev) {
+  if (!state || !ev || !Array.isArray(state.items) || state.items.length === 0) {
+    return null;
+  }
+
+  if (ev.type === 'aim') {
+    const idx = findItemAt(state.items, ev.x, ev.y);
+    state.hoveredIndex = idx;
+    if (idx !== -1) {
+      state.focusedIndex = idx;
+    }
+    return null;
+  }
+
+  if (ev.type === 'nav') {
+    if (state.focusedIndex < 0) {
+      state.focusedIndex = 0;
+      return null;
+    }
+    if (ev.dir < 0) {
+      state.focusedIndex = Math.max(0, state.focusedIndex - 1);
+    } else if (ev.dir > 0) {
+      state.focusedIndex = Math.min(state.items.length - 1, state.focusedIndex + 1);
+    }
+    return null;
+  }
+
+  if (ev.type === 'restart') {
+    if (state.focusedIndex >= 0 && state.focusedIndex < state.items.length) {
+      return state.items[state.focusedIndex].id;
+    }
+    return null;
+  }
+
+  if (ev.type === 'click') {
+    const idx = findItemAt(state.items, ev.x, ev.y);
+    if (idx !== -1) {
+      state.hoveredIndex = idx;
+      state.focusedIndex = idx;
+      return state.items[idx].id;
+    }
+    return null;
+  }
+
+  if (ev.type === 'spell') {
+    if (ev.via === 'card') {
+      if (!CARD_GESTURES.has(ev.gesture)) return null;
+      if (state.hoveredIndex >= 0 && state.hoveredIndex < state.items.length) {
+        return state.items[state.hoveredIndex].id;
+      }
+      return null;
+    }
+
+    if (ev.via === 'key') {
+      if (!state.allowKeyShortcuts) return null;
+      const idx = KEY_GESTURE_INDEX[ev.gesture];
+      if (idx !== undefined && idx < state.items.length) {
+        state.focusedIndex = idx;
+        return state.items[idx].id;
+      }
+      return null;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Ana menu icin iki kartlik yerlesim uretir:
+ * sol 'shooter' ("Web Shooter"), sag 'fruit' ("Peak Slice").
+ */
+export function createMenuLayout(width, height) {
+  const totalW = MENU_CARD_WIDTH * 2 + MENU_CARD_GAP;
+  const startX = Math.round((width - totalW) / 2);
+  const y = Math.round((height - MENU_CARD_HEIGHT) / 2 + MENU_CARD_Y_OFFSET);
+
+  return [
+    {
+      id: 'shooter',
+      title: 'Web Shooter',
+      subtitle: 'WEB · ICE · FIRE büyüleriyle dalgaları durdur',
+      keyLabel: '1',
+      accent: '#22c55e',
+      rect: { x: startX, y, w: MENU_CARD_WIDTH, h: MENU_CARD_HEIGHT },
+    },
+    {
+      id: 'fruit',
+      title: 'Peak Slice',
+      subtitle: 'Fırlayan meyveleri hızlı süpürmeyle kes',
+      keyLabel: '2',
+      accent: '#38bdf8',
+      rect: {
+        x: startX + MENU_CARD_WIDTH + MENU_CARD_GAP,
+        y,
+        w: MENU_CARD_WIDTH,
+        h: MENU_CARD_HEIGHT,
+      },
+    },
+  ];
+}
+
+/**
+ * Oyun bitti ekrani icin iki dugmelik yerlesim uretir:
+ * sol 'restart' ("Tekrar (Enter)"), sag 'menu' ("Menü (Esc)").
+ */
+export function createGameOverLayout(width, height) {
+  const totalW = GAMEOVER_BTN_WIDTH * 2 + GAMEOVER_BTN_GAP;
+  const startX = Math.round((width - totalW) / 2);
+  const y = Math.round(height / 2 + GAMEOVER_BTN_Y_OFFSET);
+
+  return [
+    {
+      id: 'restart',
+      label: 'Tekrar (Enter)',
+      rect: { x: startX, y, w: GAMEOVER_BTN_WIDTH, h: GAMEOVER_BTN_HEIGHT },
+    },
+    {
+      id: 'menu',
+      label: 'Menü (Esc)',
+      rect: {
+        x: startX + GAMEOVER_BTN_WIDTH + GAMEOVER_BTN_GAP,
+        y,
+        w: GAMEOVER_BTN_WIDTH,
+        h: GAMEOVER_BTN_HEIGHT,
+      },
+    },
+  ];
+}
