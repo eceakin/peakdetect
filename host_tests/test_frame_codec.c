@@ -394,6 +394,24 @@ static void test_line_aim_small_buffer(void)
     TEST_ASSERT_EQUAL_INT(-1, line_aim(buf, 0, 0, 0));
 }
 
+/* ---------- AIMMODE (Sürüm 4) ---------- */
+
+static void test_line_aimmode(void)
+{
+    TEST_ASSERT_EQUAL_INT(13, line_aimmode(line, sizeof line, true));
+    TEST_ASSERT_EQUAL_STRING("AIMMODE,FREE\n", line);
+
+    TEST_ASSERT_EQUAL_INT(13, line_aimmode(line, sizeof line, false));
+    TEST_ASSERT_EQUAL_STRING("AIMMODE,HOLD\n", line);
+
+    TEST_ASSERT_EQUAL_INT(-1, line_aimmode(NULL, sizeof line, true));
+
+    char exact[14]; /* 13 karakter + NUL */
+    TEST_ASSERT_EQUAL_INT(-1, line_aimmode(exact, 13, true));
+    TEST_ASSERT_EQUAL_INT(13, line_aimmode(exact, sizeof exact, false));
+    TEST_ASSERT_EQUAL_STRING("AIMMODE,HOLD\n", exact);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -428,5 +446,7 @@ int main(void)
     RUN_TEST(test_line_aim_out_of_range);
     RUN_TEST(test_line_aim_null_buffer);
     RUN_TEST(test_line_aim_small_buffer);
+    /* AIMMODE satırı */
+    RUN_TEST(test_line_aimmode);
     return UNITY_END();
 }

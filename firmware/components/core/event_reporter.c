@@ -138,6 +138,14 @@ void reporter_stat(uint32_t loop_max_us, uint32_t overruns, uint32_t i2c_errors,
     }
 }
 
+void reporter_aimmode(bool free, report_out_t *out)
+{
+    out_clear(out);
+    if (text_allowed()) {
+        out_commit(out, line_aimmode(out_slot(out), SLOT_SIZE, free));
+    }
+}
+
 uint32_t reporter_dropped(void)
 {
     return s_dropped;

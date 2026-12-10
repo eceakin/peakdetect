@@ -10,7 +10,11 @@
 #include "signals.h"
 #include "unity.h"
 
-void setUp(void) { aim_reset(); }
+void setUp(void)
+{
+    aim_set_free(false);
+    aim_reset();
+}
 void tearDown(void) {}
 
 /* Masada düz duran el: Z = +1 g, dönüş yok */
@@ -414,6 +418,95 @@ static void test_web_gesture_keeps_aim(void) { run_gesture_keeps_aim(GESTURE_WEB
 static void test_ice_gesture_keeps_aim(void) { run_gesture_keeps_aim(GESTURE_ICE); }
 static void test_fire_gesture_keeps_aim(void) { run_gesture_keeps_aim(GESTURE_FIRE); }
 
+/* ================== Kesme modu (AIMMODE,FREE) ================== */
+
+/* FREE iken hızlı dönüş (|w| > PD_AIM_FREEZE_W) nişanı dondurmaz, hareketi takip eder */
+static void test_free_mode_does_not_freeze_on_fast_rotation(void)
+{
+    aim_set_free(true);
+    TEST_ASSERT_TRUE(aim_is_free());
+
+    /* 400 °/s sağa (> 150 °/s donma eşiği), 0.1 s -> +40.0° (400) */
+    const imu_sample_t fast = gyro_only(0, 0, -4000);
+    aim_t a = {0, 0, false};
+    for (int i = 0; i < PD_SAMPLE_HZ / 10; i++) {
+        aim_update(&fast, false, &a);
+        TEST_ASSERT_FALSE(a.frozen);
+    }
+    TEST_ASSERT_EQUAL_INT16(400, a.yaw);
+}
+
+/* FREE iken window_open = true nişanı dondurmaz */
+static void test_free_mode_does_not_freeze_on_window_open(void)
+{
+    aim_set_free(true);
+    const imu_sample_t s = gyro_only(0, 0, -500); /* 50 °/s sağa */
+    aim_t a = feed(s, 20, true);                  /* 0.1 s -> +5.0° (50) */
+    TEST_ASSERT_FALSE(a.frozen);
+    TEST_ASSERT_EQUAL_INT16(50, a.yaw);
+}
+
+/* FREE iken doymuş örnek nişanı dondurmaz ve normal toplanır */
+static void test_free_mode_does_not_freeze_on_saturated_and_integrates(void)
+{
+    aim_set_free(true);
+    feed(FLAT, 1, false); /* pitch sıfır noktası alınsın */
+
+    imu_sample_t sat = gyro_only(0, -3000, -4000); /* 300 °/s yukarı, 400 °/s sağa */
+    sat.saturated = true;
+    aim_t a = {0, 0, false};
+    for (int i = 0; i < 10; i++) { /* 50 ms -> yaw +20.0° (200), pitch +15.0° (150) */
+        aim_update(&sat, true, &a);
+        TEST_ASSERT_FALSE(a.frozen);
+    }
+    TEST_ASSERT_EQUAL_INT16(200, a.yaw);
+    TEST_ASSERT_EQUAL_INT16(150, a.pitch);
+}
+
+/* HOLD'da donukken FREE'ye geçilince hemen çözülür (normal çözülme ile aynı yol: s_held'den devam) */
+static void test_switching_to_free_while_frozen_unfreezes_immediately(void)
+{
+    const imu_sample_t slow = gyro_only(0, 0, -500); /* 50 °/s sağa */
+    aim_t a = feed(slow, 100, false);
+    TEST_ASSERT_EQUAL_INT16(250, a.yaw);
+
+    const int16_t expected = (int16_t)((100 - PD_AIM_LOOKBACK_TICKS) * 500 / PD_SAMPLE_HZ);
+    aim_update(&slow, true, &a);
+    TEST_ASSERT_TRUE(a.frozen);
+    TEST_ASSERT_EQUAL_INT16(expected, a.yaw);
+
+    /* Donukken FREE'ye geç: sakinlik beklemeden bir sonraki örnekte hemen çözülü ve devam eder */
+    aim_set_free(true);
+    a = feed(gyro_only(0, 0, -4000), 10, true); /* 50 ms x 400 °/s = +20.0° (200) */
+    TEST_ASSERT_FALSE(a.frozen);
+    TEST_ASSERT_EQUAL_INT16(expected + 200, a.yaw);
+}
+
+/* aim_reset() free ayarını DEĞİŞTİRMEZ (kalibrasyon sonrası RUN'a dönüşte mod korunur) */
+static void test_aim_reset_preserves_free_mode(void)
+{
+    aim_set_free(true);
+    aim_reset();
+    TEST_ASSERT_TRUE(aim_is_free());
+
+    aim_t a = feed(gyro_only(0, 0, -4000), 10, true);
+    TEST_ASSERT_FALSE(a.frozen);
+    TEST_ASSERT_EQUAL_INT16(200, a.yaw);
+}
+
+/* FREE'den HOLD'a dönünce eski dondurma davranışı geri gelir */
+static void test_hold_mode_after_free_restores_freezing(void)
+{
+    aim_set_free(true);
+    aim_t a = feed(gyro_only(0, 0, -4000), 10, false);
+    TEST_ASSERT_FALSE(a.frozen);
+
+    aim_set_free(false);
+    TEST_ASSERT_FALSE(aim_is_free());
+    a = feed(gyro_only(0, 0, -4000), 1, false);
+    TEST_ASSERT_TRUE(a.frozen);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -443,5 +536,12 @@ int main(void)
     RUN_TEST(test_web_gesture_keeps_aim);
     RUN_TEST(test_ice_gesture_keeps_aim);
     RUN_TEST(test_fire_gesture_keeps_aim);
+    /* kesme modu */
+    RUN_TEST(test_free_mode_does_not_freeze_on_fast_rotation);
+    RUN_TEST(test_free_mode_does_not_freeze_on_window_open);
+    RUN_TEST(test_free_mode_does_not_freeze_on_saturated_and_integrates);
+    RUN_TEST(test_switching_to_free_while_frozen_unfreezes_immediately);
+    RUN_TEST(test_aim_reset_preserves_free_mode);
+    RUN_TEST(test_hold_mode_after_free_restores_freezing);
     return UNITY_END();
 }

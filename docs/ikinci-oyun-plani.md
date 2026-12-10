@@ -32,6 +32,21 @@ silkince donar ve kesme olmaz. Bu yüzden:
   (AIM 50 Hz geldiği için noktalar arası 20–35 px olabilir; çizgi meyveyi atlamaz).
 - Dikey hareket için **pitch yönü** henüz kartla doğrulanmadı → son adımdaki kart denemesinde bakılır.
 
+### Kesme modu (B1, Protokol Sürüm 4)
+
+Ekip kararıyla firmware'e PC → kart yönünde ilk komut eklendi (`docs/protocol.md` Sürüm 4):
+
+- `AIMMODE,FREE\n`: kesme modu. `aim_tracker` hızlı dönüşte (`|w| > PD_AIM_FREEZE_W`), hareket
+  penceresinde ve doymuş örnekte nişanı **dondurmaz**; doymuş örnek de normal toplanır. Hareket
+  tanıma ve `EVT` akışı sürer ama kartın hareket LED/buzzer tepkisi susar (Peak Slice'ta kesme
+  sırasında yanlış büyü ötüşü olmaz).
+- `AIMMODE,HOLD\n`: varsayılan (açılış değeri, NVS'e kaydedilmez). Web Shooter için eski dondurma
+  ve LED/buzzer tepkisi aynen korunur.
+- Kart komutu işleyince aynı satırı onay olarak geri gönderir (`RUN`/`FAULT`'ta hemen, `CALIBRATE`'de
+  `RUN`'a dönünce; `LOG`'da yok sayılır). `BOOT` sonrası PC istediği modu yeniden gönderir.
+- Peak Slice sahnesine girerken oyun `AIMMODE,FREE\n`, çıkarken (menü / Web Shooter) `AIMMODE,HOLD\n`
+  göndererek yüksek hızlı süpürmelerde nişan donmasını tamamen kaldırır.
+
 ## 3. Mimari: sahneler
 
 Şu an `main.js` tek oyunu çalıştırıyor. Yeni yapı:

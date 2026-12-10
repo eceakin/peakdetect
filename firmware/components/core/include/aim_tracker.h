@@ -27,7 +27,7 @@
  *             donuk değil). Hareketli elin ivme açısı sıfır noktası olmaz. O zamana kadar
  *             pitch çıktısı 0'dır ve jiroskop pitch'e toplanmaz.
  *
- * Dondurma ("yavaş hareket nişan alır, hızlı hareket büyü yapar"):
+ * Dondurma ("yavaş hareket nişan alır, hızlı hareket büyü yapar", varsayılan HOLD modu):
  *   Dondurma sebebi: hareket penceresi açık (detector_wants_freeze()), |wx|+|wy|+|wz| >
  *   PD_AIM_FREEZE_W ya da doymuş örnek.
  *   - Donunca çıktı, PD_AIM_LOOKBACK_TICKS örnek önceki nişana sabitlenir: hareket eşiği
@@ -35,6 +35,12 @@
  *   - Donukken jiroskop toplanmaz (silkme ±500 °/s'de doyabilir, açı kaybolur).
  *   - PD_AIM_CALM_TICKS örnek art arda sakin kalınca çözülür; iç durum donma anındaki
  *     değere döner. Varsayım: büyü hareketi bileği yaklaşık başladığı yöne geri getirir.
+ *
+ * Kesme modu (aim_set_free(true), docs/protocol.md Sürüm 4 AIMMODE,FREE):
+ *   - Hız eşiği, window_open ve saturated nişanı dondurmaz; doymuş örnek de normal toplanır.
+ *   - Mod değiştiğinde nişan donuksa hemen çözülür (normal çözülme ile aynı yol).
+ *   - aim_reset() bu ayarı değiştirmez (kalibrasyon sonrası RUN'a dönüşte mod korunur);
+ *     açılış değeri HOLD (false).
  *
  * Kullanım (sampling_task, RUN modunda her tick):
  *     gravity_update(&sample, detector_wants_freeze(), &motion);
@@ -59,8 +65,15 @@ typedef struct {
 } aim_t;
 
 /* Sıfır noktasını unutur. Sonraki ilk örnek yaw'ın, ilk geçerli örnek pitch'in yeni sıfır
- * noktası olur (RUN'a girişte çağrılır). */
+ * noktası olur (RUN'a girişte çağrılır). Kesme modu ayarını (aim_set_free) DEĞİŞTİRMEZ. */
 void aim_reset(void);
+
+/* Nişan dondurma modunu ayarlar: true = FREE (kesme modu, dondurma kapalı), false = HOLD
+ * (varsayılan). Mod değiştiğinde nişan donuksa hemen çözülür. */
+void aim_set_free(bool free);
+
+/* Etkin mod: true = FREE, false = HOLD. */
+bool aim_is_free(void);
 
 /* Bir örnek işler (5 ms). window_open: detector_wants_freeze() */
 void aim_update(const imu_sample_t *s, bool window_open, aim_t *out);

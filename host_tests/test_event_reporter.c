@@ -273,6 +273,8 @@ static void test_log_mode_is_silent_except_boot(void)
     TEST_ASSERT_EQUAL_UINT8(0, out.n);
     reporter_stat(1, 2, 3, &out);
     TEST_ASSERT_EQUAL_UINT8(0, out.n);
+    reporter_aimmode(true, &out);
+    TEST_ASSERT_EQUAL_UINT8(0, out.n);
     TEST_ASSERT_EQUAL_INT(0, count_aims(0, 100));
     TEST_ASSERT_EQUAL_UINT32(0, reporter_dropped()); /* susturma hata değildir */
 }
@@ -297,6 +299,12 @@ static void test_text_lines_allowed_outside_log(void)
         TEST_ASSERT_EQUAL_UINT8(1, out.n);
         reporter_stat(1, 2, 3, &out);
         TEST_ASSERT_EQUAL_UINT8(1, out.n);
+        reporter_aimmode(true, &out);
+        TEST_ASSERT_EQUAL_UINT8(1, out.n);
+        TEST_ASSERT_EQUAL_STRING("AIMMODE,FREE\n", out.line[0]);
+        reporter_aimmode(false, &out);
+        TEST_ASSERT_EQUAL_UINT8(1, out.n);
+        TEST_ASSERT_EQUAL_STRING("AIMMODE,HOLD\n", out.line[0]);
     }
 }
 

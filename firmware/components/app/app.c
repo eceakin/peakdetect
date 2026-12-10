@@ -38,6 +38,7 @@
 #include "app_config.h"
 #include "app_mode.h"
 #include "calibration.h"
+#include "cmd_parser.h"
 #include "event_reporter.h"
 #include "fault_monitor.h"
 #include "gesture_detector.h"
@@ -149,6 +150,7 @@ static void sampling_task(void *arg)
     const bool log_enabled = false;
 #endif
     bool log_requested = false; /* açılışta BTN_HELD_AT_BOOT algılandı mı */
+    bool aimmode_ack_pending = false; /* AIMMODE onay satırı gönderilmeyi bekliyor */
 
     /* Açılış mod geçişleri: BOOT -> SELFTEST -> CALIBRATE (veya FAULT) */
     sys_mode_t mode = MODE_BOOT;
@@ -254,6 +256,21 @@ static void sampling_task(void *arg)
             }
         }
 
+        /* 4b. PC -> kart komutları: beklemeden en fazla PD_CMD_MAX_BYTES_PER_TICK byte.
+         * LOG'da (ve LOG'a girerken) yok sayılır; RUN/FAULT'ta hemen, CALIBRATE'de RUN'a
+         * dönünce onay satırı (AIMMODE) gider (docs/protocol.md Sürüm 4). */
+        for (uint8_t i = 0; i < (uint8_t)PD_CMD_MAX_BYTES_PER_TICK; i++) {
+            const int rx = uart_link_read_byte();
+            if (rx < 0) {
+                break;
+            }
+            const cmd_t cmd = cmd_feed_byte((uint8_t)rx);
+            if (cmd != CMD_NONE && mode != MODE_LOG && !(log_requested && log_enabled)) {
+                aim_set_free(cmd == CMD_AIM_FREE);
+                aimmode_ack_pending = true;
+            }
+        }
+
         /* 5. Moda göre işleme */
         aim_t aim = {0};
         bool has_aim = false;
@@ -273,7 +290,10 @@ static void sampling_task(void *arg)
             if (detector_update(&motion, sample.saturated, now, &evt) &&
                 evt.gesture != GESTURE_NONE) {
                 has_evt = true;
-                svc_feedback_play(gesture_to_pattern(evt.gesture), now);
+                /* FREE (kesme) modunda hareket LED/buzzer deseni susar; EVT yine gider */
+                if (!aim_is_free()) {
+                    svc_feedback_play(gesture_to_pattern(evt.gesture), now);
+                }
             }
         } else if (mode == MODE_CALIBRATE && read_ok) {
             const cal_status_t st = calibration_feed(&raw, now);
@@ -393,6 +413,7 @@ static void sampling_task(void *arg)
                 calibration_start(&s_calib, now);
                 svc_feedback_play(PAT_CAL_START, now);
             } else if (mode == MODE_LOG) {
+                aimmode_ack_pending = false;
                 gravity_reset();
                 detector_init(&th);
                 raw_logger_reset();
@@ -414,6 +435,14 @@ static void sampling_task(void *arg)
         report_out_t tick_rep;
         reporter_tick(now, has_aim ? &aim : NULL, has_evt ? &evt : NULL, &tick_rep);
         (void)svc_report_send(&tick_rep);
+
+        /* AIMMODE onayı: aynı tick'te AIM varsa önce AIM, sonra onay (docs/protocol.md Sürüm 4) */
+        if (aimmode_ack_pending && (mode == MODE_RUN || mode == MODE_FAULT)) {
+            aimmode_ack_pending = false;
+            report_out_t aimmode_rep;
+            reporter_aimmode(aim_is_free(), &aimmode_rep);
+            (void)svc_report_send(&aimmode_rep);
+        }
 
         /* Arka plan NVS yazma hatası olduysa ERR,NVS gönder (LOG modunda reporter_err susar) */
         const uint32_t cur_nvs_errs = svc_settings_write_errors();
@@ -509,7 +538,9 @@ void app_start(void)
     thresholds_t th;
     sensitivity_apply((sensitivity_t)s_settings.sensitivity, &th);
     detector_init(&th);
+    aim_set_free(false);
     aim_reset();
+    cmd_reset();
     calibration_reset();
     raw_logger_reset();
 
