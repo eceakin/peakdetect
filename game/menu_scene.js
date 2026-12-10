@@ -1,6 +1,7 @@
 // menu_scene.js - Oyun secim menusu sahnesi (Web Shooter / Peak Slice).
 
 import { createChooser, chooserHandle, createMenuLayout } from './menu_logic.js';
+import { loadBestScore } from './fruit_render.js';
 
 const MENU_HINT = '1/2 ya da ←/→ + Enter · fare tıkla · kart: nişanla + herhangi bir hareket';
 
@@ -129,12 +130,14 @@ export function createMenuScene() {
   let shared = null;
   let chooser = null;
   let aim = { x: 0, y: 0 };
+  let peakSliceBest = 0;
 
   function enter(sharedCtx) {
     shared = sharedCtx;
     const items = createMenuLayout(shared.width, shared.height);
     chooser = createChooser(items, { allowKeyShortcuts: true });
     aim = { x: shared.width / 2, y: shared.height / 2 };
+    peakSliceBest = loadBestScore();
     shared.ui.setHint(MENU_HINT);
     shared.ui.setLastEvent('Oyun seçim menüsü');
   }
@@ -193,12 +196,25 @@ export function createMenuScene() {
 
     // Kartlar
     for (let i = 0; i < chooser.items.length; i += 1) {
+      const item = chooser.items[i];
       drawCard(
         ctx,
-        chooser.items[i],
+        item,
         i === chooser.focusedIndex,
         i === chooser.hoveredIndex,
       );
+      if (item.id === 'fruit' && peakSliceBest > 0) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 14px ui-monospace, monospace';
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(
+          `En yüksek skor: ${peakSliceBest}`,
+          item.rect.x + item.rect.w / 2,
+          item.rect.y + item.rect.h + 26,
+        );
+        ctx.restore();
+      }
     }
 
     // Alt kontrol ipucu
