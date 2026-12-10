@@ -17,6 +17,7 @@ Ardından Chrome veya Edge'de `http://localhost:8000` adresini açın.
 
 - **Menü:** `1` (Web Shooter), `2` (Peak Slice), `←/→` + `Enter`, fareyle kartın üstüne gelip tıklama, ya da kartla nişan alıp herhangi bir büyü hareketi
 - **Web Shooter (fare/klavye):** Fare = nişan, `1` = `WEB` (yeşil), `2` = `ICE` (mavi), `3` = `FIRE` (kırmızı)
+- **Peak Slice (fare/kart):** Fareyi veya nişangâhı meyvelerin üzerinden hızla geçirerek kes; bombaya dokunma (büyü tuşları oyun sırasında yok sayılır)
 - **Space:** Nişangahı ekran ortasına al (her sahnede)
 - **Esc:** Oyun seçim menüsüne dön
 - **Oyun bitti ekranı:** `Enter` (Tekrar), `Esc` (Menü), `←/→` + `Enter`, fare tıklaması, ya da kartla düğme üstünde herhangi bir hareket
@@ -29,7 +30,7 @@ Ardından Chrome veya Edge'de `http://localhost:8000` adresini açın.
 
 ## Testleri çalıştırma
 
-Saf mantık modülleri (`protocol.js`, `aim_map.js`, `input.js`'in `keyToHubEvent` fonksiyonu, `menu_logic.js`, `game_logic.js`, `fruit_logic.js`, `scene_manager.js`, `serial.js`'in saf fonksiyonları, `effects.js`'in geometri fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
+Saf mantık modülleri (`protocol.js`, `aim_map.js`, `input.js`'in `keyToHubEvent` fonksiyonu, `menu_logic.js`, `game_logic.js`, `fruit_logic.js`, `fruit_render.js`'in saf efekt yardımcıları, `scene_manager.js`, `serial.js`'in saf fonksiyonları, `effects.js`'in geometri fonksiyonları) DOM/Canvas kullanmaz ve Node.js test çalıştırıcısı ile depo kökünden test edilir:
 
 ```powershell
 node --test "game/tests/*.test.js"
@@ -46,13 +47,14 @@ node --test "game/tests/*.test.js"
 - `menu_logic.js` – Saf seçici (`createChooser`, `chooserHandle`) ve menü/oyun bitti düğme yerleşimleri (`createMenuLayout`, `createGameOverLayout`).
 - `game_logic.js` – Saf, tohumlu (deterministik) oyun mantığı (düşmanlar, büyüler, ICE kalkanı, bekleme, can/skor/dalga).
 - `fruit_logic.js` – Peak Slice saf, tohumlu oyun mantığı (parabolik meyve doğumu, bıçak izi, çizgi–daire kesme, hız eşiği, bomba, can, kombo, seviye/zorluk).
+- `fruit_render.js` – Peak Slice Canvas çizimi (offscreen arka plan, dönen meyveler/bomba, ikiye ayrılan yarımlar, damlacıklar, lekeler, patlama + ekran sarsıntısı, bıçak izi, HUD, oyun bitti) ve DOM'suz saf yardımcılar (`localStorage` rekor kaydı dahil).
 - `render.js` – Canvas çizimi (düşmanlar, mermiler, ICE kalkanı, HUD, bekleme çubuğu, oyun bitti ekranı).
 - `effects.js` – Görsel efektler: kırmızı tuğla duvar (offscreen önbellek), WEB ipi ve inen ağ + koza, FIRE ateş topu/patlama, ICE buz parıltısı. Saf geometri fonksiyonları testlidir.
 - `scene_manager.js` – Saf sahne yöneticisi (`createSceneManager`): sahne kaydı, bir sonraki `update()` başında geçiş, olay ve çizim yönlendirme.
-- `menu_scene.js` – Oyun seçim menüsü sahnesi (Web Shooter / Peak Slice kartları ve nişangâh).
+- `menu_scene.js` – Oyun seçim menüsü sahnesi (Web Shooter / Peak Slice kartları, Peak Slice en yüksek skoru ve nişangâh).
 - `shooter_scene.js` – Mevcut Web Shooter oyununu sahne arayüzüne saran modül (`createShooterScene`) ve oyun bitti düğmeleri.
-- `fruit_scene.js` – Peak Slice yer tutucu sahnesi (G4'te doldurulacak).
+- `fruit_scene.js` – Peak Slice oyun sahnesi (`createFruitScene`): `fruit_logic`, `fruit_render`, `localStorage` en yüksek skor ve oyun bitti seçicisi.
 - `main.js` – Oyun döngüsü (`requestAnimationFrame`, `dt`), Web Serial / oynatma bağlantısı, üst panel, alt ipucu ve sahne yöneticisi.
 - `index.html` – Sayfa iskeleti, bağlantı/oynatma düğmeleri, sistem satırı, sayaçlar ve sahneye göre güncellenen alt ipucu.
 - `samples/ornek_kayit.txt` – `docs/protocol.md` örneklerinden üretilmiş ~4 saniyelik örnek seri kayıt.
-- `tests/` – `protocol.js`, `aim_map.js`, `input.js`, `menu_logic.js`, `game_logic.js`, `fruit_logic.js`, `scene_manager.js`, `serial.js` ve `effects.js` birim testleri.
+- `tests/` – `protocol.js`, `aim_map.js`, `input.js`, `menu_logic.js`, `game_logic.js`, `fruit_logic.js`, `fruit_render.js`, `scene_manager.js`, `scene_transitions.test.js`, `serial.js` ve `effects.js` birim testleri.
