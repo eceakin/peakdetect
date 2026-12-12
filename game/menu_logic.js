@@ -1,9 +1,9 @@
 // menu_logic.js - Saf secici (menu ve oyun bitti ekranlari icin) ve yerlesim hesaplayici.
 // DOM/Canvas bagimliligi yoktur; Node.js ile dogrudan test edilir.
 
-export const MENU_CARD_WIDTH = 264;       // px - menu karti genisligi
+export const MENU_CARD_WIDTH = 204;       // px - menu karti genisligi
 export const MENU_CARD_HEIGHT = 274;      // px - menu karti yuksekligi
-export const MENU_CARD_GAP = 28;          // px - menu kartlari arasi bosluk
+export const MENU_CARD_GAP = 18;          // px - menu kartlari arasi bosluk
 export const MENU_CARD_Y_OFFSET = 14;     // px - menu kartlarinin dikey merkezden kaymasi
 
 export const GAMEOVER_BTN_WIDTH = 210;    // px - oyun bitti dugmesi genisligi
@@ -125,15 +125,25 @@ export function chooserHandle(state, ev) {
     }
   }
 
+  if (ev.type === 'shortcut') {
+    if (!state.allowKeyShortcuts) return null;
+    const idx = ev.index;
+    if (Number.isInteger(idx) && idx >= 0 && idx < state.items.length) {
+      state.focusedIndex = idx;
+      return state.items[idx].id;
+    }
+    return null;
+  }
+
   return null;
 }
 
 /**
- * Ana menu icin uc kartlik yerlesim uretir:
- * sol 'shooter' ("Web Shooter"), orta 'fruit' ("Peak Slice"), sag 'serpent' ("Neon Serpent").
+ * Ana menu icin dort kartlik yerlesim uretir:
+ * 'shooter' ("Web Shooter"), 'fruit' ("Peak Slice"), 'serpent' ("Neon Serpent"), 'tower' ("Neon Tower").
  */
 export function createMenuLayout(width, height) {
-  const count = 3;
+  const count = 4;
   const totalW = MENU_CARD_WIDTH * count + MENU_CARD_GAP * (count - 1);
   const startX = Math.round((width - totalW) / 2);
   const y = Math.round((height - MENU_CARD_HEIGHT) / 2 + MENU_CARD_Y_OFFSET);
@@ -142,7 +152,7 @@ export function createMenuLayout(width, height) {
     {
       id: 'shooter',
       title: 'Web Shooter',
-      subtitle: 'Ağ · Buz · Ateş ile dalgaları durdur',
+      subtitle: 'Ağ · Buz · Ateş dalgaları',
       keyLabel: '1',
       accent: '#39ff88',
       rect: { x: startX, y, w: MENU_CARD_WIDTH, h: MENU_CARD_HEIGHT },
@@ -150,7 +160,7 @@ export function createMenuLayout(width, height) {
     {
       id: 'fruit',
       title: 'Peak Slice',
-      subtitle: 'Meyveleri hızlı süpürmeyle kes',
+      subtitle: 'Meyveleri hızla kes',
       keyLabel: '2',
       accent: '#ff9f1c',
       rect: {
@@ -163,11 +173,24 @@ export function createMenuLayout(width, height) {
     {
       id: 'serpent',
       title: 'Neon Serpent',
-      subtitle: 'Enerji topla · tuzaklardan kaç',
+      subtitle: 'Küre topla · tuzaktan kaç',
       keyLabel: '3',
       accent: '#22e6ff',
       rect: {
         x: startX + (MENU_CARD_WIDTH + MENU_CARD_GAP) * 2,
+        y,
+        w: MENU_CARD_WIDTH,
+        h: MENU_CARD_HEIGHT,
+      },
+    },
+    {
+      id: 'tower',
+      title: 'Neon Tower',
+      subtitle: 'Galata · İzmir · Bursa',
+      keyLabel: '4',
+      accent: '#ff2bd6',
+      rect: {
+        x: startX + (MENU_CARD_WIDTH + MENU_CARD_GAP) * 3,
         y,
         w: MENU_CARD_WIDTH,
         h: MENU_CARD_HEIGHT,

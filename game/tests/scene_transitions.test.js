@@ -8,6 +8,7 @@ import { createMenuScene } from '../menu_scene.js';
 import { createShooterScene } from '../shooter_scene.js';
 import { createFruitScene } from '../fruit_scene.js';
 import { createSerpentScene } from '../serpent_scene.js';
+import { createTowerScene } from '../tower_scene.js';
 import { createMenuLayout } from '../menu_logic.js';
 import { getLandedWebs, resetEffects, resetWallCache } from '../effects.js';
 
@@ -107,6 +108,7 @@ function setupScenes() {
   mgr.register(createShooterScene());
   mgr.register(createFruitScene());
   mgr.register(createSerpentScene());
+  mgr.register(createTowerScene());
   mgr.switchTo('menu');
   mgr.update(16);
 
@@ -302,6 +304,17 @@ test('Peak Slice girisinde setAimMode(FREE), cikisinda setAimMode(HOLD) cagrilir
   mgr.update(16);
   assert.equal(mgr.getActiveName(), 'menu');
   assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD']);
+
+  // Neon Tower'a gir (4 / shortcut) -> FREE, cik (Esc) -> HOLD
+  mgr.handleEvent({ type: 'shortcut', index: 3 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'tower');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD', 'FREE']);
+
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD', 'FREE', 'HOLD']);
 });
 
 test('Neon Serpent sahnesinde spell/Enter yok sayilir; oyun bitince Enter tekrar, Esc menu', () => {
@@ -339,6 +352,47 @@ test('Neon Serpent sahnesinde spell/Enter yok sayilir; oyun bitince Enter tekrar
   assert.equal(ctxRestarted.texts.includes('OYUN BİTTİ'), false, 'Enter ile yeni oyun baslamali');
 
   // Esc -> menuye doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+});
+
+test('Neon Tower 3 kule secimi: kilitli kule acilmaz, Galata baslar, Esc kule secimine ve ana menuye doner', () => {
+  const { mgr, getRecenterCount } = setupScenes();
+
+  // 4 -> Neon Tower (kule secim ekrani acilir)
+  mgr.handleEvent({ type: 'shortcut', index: 3 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'tower');
+  assert.equal(getRecenterCount(), 1);
+
+  const ctxSelect = renderWithMockDom(mgr);
+  assert.ok(ctxSelect.texts.includes('NEON TOWER'));
+  assert.ok(ctxSelect.texts.includes('GALATA KULESİ'));
+
+  // Kilitli 2. kuleye (ICE / 2) basinca oyun baslamaz, secim ekraninda kalir
+  mgr.handleEvent({ type: 'spell', gesture: 'ICE', via: 'key' });
+  mgr.update(16);
+  const ctxLocked = renderWithMockDom(mgr);
+  assert.ok(ctxLocked.texts.some((t) => t.includes('kilitli')), 'kilitli uyarisi gorunmeli');
+
+  // Acik 1. kule (WEB / 1 -> Galata Kulesi) baslar
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(32);
+  const ctxPlay = renderWithMockDom(mgr);
+  assert.ok(
+    ctxPlay.texts.some((t) => t.includes('GALATA KULESİ')),
+    'Galata Kulesi baslamis olmali',
+  );
+
+  // Oyun sirasinda Esc -> kule secimine doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'tower');
+  const ctxBackSelect = renderWithMockDom(mgr);
+  assert.ok(ctxBackSelect.texts.includes('İZMİR SAAT KULESİ'));
+
+  // Kule seciminde tekrar Esc -> ana menuye doner
   mgr.handleEvent({ type: 'menu' });
   mgr.update(16);
   assert.equal(mgr.getActiveName(), 'menu');

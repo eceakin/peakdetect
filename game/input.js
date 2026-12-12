@@ -3,6 +3,7 @@
 //   { type: 'aim', x, y }
 //   { type: 'click', x, y }
 //   { type: 'spell', gesture: 'WEB' | 'ICE' | 'FIRE', via: 'key' | 'card' }
+//   { type: 'shortcut', index: 3 }
 //   { type: 'nav', dir: -1 | 1 }
 //   { type: 'menu' }
 //   { type: 'recenter' }
@@ -40,6 +41,9 @@ export function keyToHubEvent(code, key) {
   const gesture = KEY_TO_GESTURE[code] ?? KEY_TO_GESTURE[key];
   if (gesture) {
     return { type: 'spell', gesture, via: 'key' };
+  }
+  if (code === 'Digit4' || key === '4') {
+    return { type: 'shortcut', index: 3 };
   }
   return null;
 }

@@ -1,10 +1,11 @@
-// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice / Neon Serpent).
+// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice / Neon Serpent / Neon Tower).
 
 import { createChooser, chooserHandle, createMenuLayout } from './menu_logic.js';
 import { loadBestScore as loadFruitBestScore } from './fruit_render.js';
 import { loadBestScore as loadSerpentBestScore } from './serpent_render.js';
+import { loadBestScore as loadTowerBestScore } from './tower_render.js';
 
-const MENU_HINT = '1 2 3 oyun seç · ← → Enter başla · Space ortala · fare / kart';
+const MENU_HINT = '1 2 3 4 oyun seç · ← → Enter başla · Space ortala · fare / kart';
 const SHOOTER_BEST_KEY = 'peakdetect.webshooter.best';
 
 function formatBestScore(score) {
@@ -264,6 +265,55 @@ function drawNeonSerpentIcon(ctx, cx, cy) {
   ctx.restore();
 }
 
+function drawNeonTowerIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Uc kademeli neon basamak
+  const steps = [
+    { x: -34, y: 26, w: 36, color: '#22e6ff' },
+    { x: 2, y: 6, w: 36, color: '#39ff88' },
+    { x: -24, y: -16, w: 36, color: '#ff2bd6' },
+  ];
+  for (const st of steps) {
+    ctx.shadowColor = st.color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = st.color;
+    drawRoundedRect(ctx, st.x, st.y, st.w, 7, 3.5);
+    ctx.fill();
+  }
+
+  // Ziplama yapan neon karakter (en ust basamagin uzerinde)
+  ctx.shadowColor = '#ff2bd6';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#ff2bd6';
+  ctx.beginPath();
+  ctx.arc(16, -24, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffd6f7';
+  ctx.beginPath();
+  ctx.arc(17, -25, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(14, -26, 1.8, 0, Math.PI * 2);
+  ctx.arc(20, -26, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Altin yildiz
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath();
+  ctx.arc(-22, -32, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawCrosshair(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -329,7 +379,9 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
         ? 'rgba(57, 255, 136, 0.14)'
         : item.id === 'serpent'
           ? 'rgba(34, 230, 255, 0.14)'
-          : 'rgba(255, 159, 28, 0.14)';
+          : item.id === 'tower'
+            ? 'rgba(255, 43, 214, 0.14)'
+            : 'rgba(255, 159, 28, 0.14)';
     inner.addColorStop(0, innerColor);
     inner.addColorStop(1, 'rgba(18, 6, 55, 0)');
     ctx.fillStyle = inner;
@@ -369,28 +421,36 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
     ctx.fillText('NİŞANDA', x + w - 18, badgeY + badgeSize / 2);
   }
 
-  // Ortadaki oyun simgesi
+  // Ortadaki oyun simgesi (4 kartlik yerlesime uyumlu olcek)
   const iconCx = x + w / 2;
-  const iconCy = y + 92;
-  if (item.id === 'shooter') {
-    drawWebShooterIcon(ctx, iconCx, iconCy);
-  } else if (item.id === 'serpent') {
-    drawNeonSerpentIcon(ctx, iconCx, iconCy);
-  } else {
-    drawPeakSliceIcon(ctx, iconCx, iconCy);
+  const iconCy = y + 96;
+  ctx.save();
+  ctx.translate(iconCx, iconCy);
+  if (typeof ctx.scale === 'function') {
+    ctx.scale(0.84, 0.84);
   }
+  if (item.id === 'shooter') {
+    drawWebShooterIcon(ctx, 0, 0);
+  } else if (item.id === 'serpent') {
+    drawNeonSerpentIcon(ctx, 0, 0);
+  } else if (item.id === 'tower') {
+    drawNeonTowerIcon(ctx, 0, 0);
+  } else {
+    drawPeakSliceIcon(ctx, 0, 0);
+  }
+  ctx.restore();
 
   // Oyun adi (Audiowide, buyuk harf - Ingilizce ozel ad oldugu icin toUpperCase)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '400 20px Audiowide, sans-serif';
+  ctx.font = '400 16px Audiowide, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 186);
 
   // Aciklama (Rajdhani, text-2)
-  ctx.font = '500 14px Rajdhani, sans-serif';
+  ctx.font = '500 13px Rajdhani, sans-serif';
   ctx.fillStyle = '#b9b0e6';
-  ctx.fillText(item.subtitle, x + w / 2, y + 214);
+  ctx.fillText(item.subtitle, x + w / 2, y + 212);
 
   // En yuksek skor (gold, Audiowide)
   if (bestScore > 0) {
@@ -409,6 +469,7 @@ export function createMenuScene() {
   let peakSliceBest = 0;
   let webShooterBest = 0;
   let neonSerpentBest = 0;
+  let neonTowerBest = 0;
 
   function enter(sharedCtx) {
     shared = sharedCtx;
@@ -418,6 +479,7 @@ export function createMenuScene() {
     peakSliceBest = loadFruitBestScore();
     webShooterBest = loadShooterBestScore();
     neonSerpentBest = loadSerpentBestScore();
+    neonTowerBest = loadTowerBestScore();
     shared.ui.setHint(MENU_HINT);
     shared.ui.setLastEvent('Oyun seçim menüsü');
   }
@@ -495,7 +557,9 @@ export function createMenuScene() {
           ? peakSliceBest
           : item.id === 'serpent'
             ? neonSerpentBest
-            : webShooterBest;
+            : item.id === 'tower'
+              ? neonTowerBest
+              : webShooterBest;
       drawCard(
         ctx,
         item,

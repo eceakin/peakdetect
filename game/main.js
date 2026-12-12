@@ -8,6 +8,7 @@ import { createMenuScene } from './menu_scene.js';
 import { createShooterScene } from './shooter_scene.js';
 import { createFruitScene } from './fruit_scene.js';
 import { createSerpentScene } from './serpent_scene.js';
+import { createTowerScene } from './tower_scene.js';
 import {
   buildReplaySchedule,
   createReplayPlayer,
@@ -154,7 +155,7 @@ function initApp() {
     lastEventEl.textContent = text;
   }
 
-  const HINT_KEY_RE = /\b(Enter|Space|Esc|[123])\b|(←|→)/g;
+  const HINT_KEY_RE = /\b(Enter|Space|Esc|[1234])\b|(←|→)/g;
 
   function updateHintText(text) {
     if (!hintEl) return;
@@ -472,6 +473,7 @@ function initApp() {
   sceneManager.register(createShooterScene());
   sceneManager.register(createFruitScene());
   sceneManager.register(createSerpentScene());
+  sceneManager.register(createTowerScene());
   sceneManager.switchTo('menu');
 
   inputHub.subscribe((ev) => {
