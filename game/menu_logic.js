@@ -1,9 +1,9 @@
 // menu_logic.js - Saf secici (menu ve oyun bitti ekranlari icin) ve yerlesim hesaplayici.
 // DOM/Canvas bagimliligi yoktur; Node.js ile dogrudan test edilir.
 
-export const MENU_CARD_WIDTH = 320;       // px - menu karti genisligi
+export const MENU_CARD_WIDTH = 264;       // px - menu karti genisligi
 export const MENU_CARD_HEIGHT = 274;      // px - menu karti yuksekligi
-export const MENU_CARD_GAP = 48;          // px - iki menu karti arasi bosluk
+export const MENU_CARD_GAP = 28;          // px - menu kartlari arasi bosluk
 export const MENU_CARD_Y_OFFSET = 14;     // px - menu kartlarinin dikey merkezden kaymasi
 
 export const GAMEOVER_BTN_WIDTH = 210;    // px - oyun bitti dugmesi genisligi
@@ -16,6 +16,7 @@ const CARD_GESTURES = new Set(['WEB', 'ICE', 'FIRE']);
 const KEY_GESTURE_INDEX = Object.freeze({
   WEB: 0,
   ICE: 1,
+  FIRE: 2,
 });
 
 /**
@@ -128,11 +129,12 @@ export function chooserHandle(state, ev) {
 }
 
 /**
- * Ana menu icin iki kartlik yerlesim uretir:
- * sol 'shooter' ("Web Shooter"), sag 'fruit' ("Peak Slice").
+ * Ana menu icin uc kartlik yerlesim uretir:
+ * sol 'shooter' ("Web Shooter"), orta 'fruit' ("Peak Slice"), sag 'serpent' ("Neon Serpent").
  */
 export function createMenuLayout(width, height) {
-  const totalW = MENU_CARD_WIDTH * 2 + MENU_CARD_GAP;
+  const count = 3;
+  const totalW = MENU_CARD_WIDTH * count + MENU_CARD_GAP * (count - 1);
   const startX = Math.round((width - totalW) / 2);
   const y = Math.round((height - MENU_CARD_HEIGHT) / 2 + MENU_CARD_Y_OFFSET);
 
@@ -153,6 +155,19 @@ export function createMenuLayout(width, height) {
       accent: '#ff9f1c',
       rect: {
         x: startX + MENU_CARD_WIDTH + MENU_CARD_GAP,
+        y,
+        w: MENU_CARD_WIDTH,
+        h: MENU_CARD_HEIGHT,
+      },
+    },
+    {
+      id: 'serpent',
+      title: 'Neon Serpent',
+      subtitle: 'Enerji topla · tuzaklardan kaç',
+      keyLabel: '3',
+      accent: '#22e6ff',
+      rect: {
+        x: startX + (MENU_CARD_WIDTH + MENU_CARD_GAP) * 2,
         y,
         w: MENU_CARD_WIDTH,
         h: MENU_CARD_HEIGHT,

@@ -1,9 +1,10 @@
-// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice).
+// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice / Neon Serpent).
 
 import { createChooser, chooserHandle, createMenuLayout } from './menu_logic.js';
 import { loadBestScore as loadFruitBestScore } from './fruit_render.js';
+import { loadBestScore as loadSerpentBestScore } from './serpent_render.js';
 
-const MENU_HINT = '1 2 oyun seç · ← → Enter başla · Space ortala · fare / kart';
+const MENU_HINT = '1 2 3 oyun seç · ← → Enter başla · Space ortala · fare / kart';
 const SHOOTER_BEST_KEY = 'peakdetect.webshooter.best';
 
 function formatBestScore(score) {
@@ -210,6 +211,59 @@ function drawPeakSliceIcon(ctx, cx, cy) {
   ctx.restore();
 }
 
+function drawNeonSerpentIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // S-kivrimli neon isik yilani govdesi (camgobeginden pembeye)
+  const pts = [
+    [-34, 24],
+    [-22, 30],
+    [-8, 22],
+    [-2, 8],
+    [4, -8],
+    [16, -20],
+    [28, -16],
+  ];
+  for (let i = 0; i < pts.length; i += 1) {
+    const t = i / (pts.length - 1);
+    const [px, py] = pts[i];
+    const r = 4.2 + t * 5.2;
+    const red = Math.round(255 - (255 - 34) * t);
+    const grn = Math.round(43 + (230 - 43) * t);
+    const blu = Math.round(214 + (255 - 214) * t);
+    ctx.shadowColor = `rgb(${red}, ${grn}, ${blu})`;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = `rgb(${red}, ${grn}, ${blu})`;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Yilan basi gozleri
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(31, -19, 1.9, 0, Math.PI * 2);
+  ctx.arc(31, -13, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Onunde parlayan altin enerji kuresi
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath();
+  ctx.arc(36, 12, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(36, 12, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawCrosshair(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -270,7 +324,13 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
     ctx.save();
     ctx.clip();
     const inner = ctx.createRadialGradient(x + w / 2, y + h * 0.42, 10, x + w / 2, y + h * 0.42, w * 0.65);
-    inner.addColorStop(0, item.id === 'shooter' ? 'rgba(57, 255, 136, 0.14)' : 'rgba(255, 159, 28, 0.14)');
+    const innerColor =
+      item.id === 'shooter'
+        ? 'rgba(57, 255, 136, 0.14)'
+        : item.id === 'serpent'
+          ? 'rgba(34, 230, 255, 0.14)'
+          : 'rgba(255, 159, 28, 0.14)';
+    inner.addColorStop(0, innerColor);
     inner.addColorStop(1, 'rgba(18, 6, 55, 0)');
     ctx.fillStyle = inner;
     ctx.fillRect(x, y, w, h);
@@ -314,6 +374,8 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   const iconCy = y + 92;
   if (item.id === 'shooter') {
     drawWebShooterIcon(ctx, iconCx, iconCy);
+  } else if (item.id === 'serpent') {
+    drawNeonSerpentIcon(ctx, iconCx, iconCy);
   } else {
     drawPeakSliceIcon(ctx, iconCx, iconCy);
   }
@@ -321,12 +383,12 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   // Oyun adi (Audiowide, buyuk harf - Ingilizce ozel ad oldugu icin toUpperCase)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '400 24px Audiowide, sans-serif';
+  ctx.font = '400 20px Audiowide, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 186);
 
   // Aciklama (Rajdhani, text-2)
-  ctx.font = '500 15px Rajdhani, sans-serif';
+  ctx.font = '500 14px Rajdhani, sans-serif';
   ctx.fillStyle = '#b9b0e6';
   ctx.fillText(item.subtitle, x + w / 2, y + 214);
 
@@ -346,6 +408,7 @@ export function createMenuScene() {
   let aim = { x: 0, y: 0 };
   let peakSliceBest = 0;
   let webShooterBest = 0;
+  let neonSerpentBest = 0;
 
   function enter(sharedCtx) {
     shared = sharedCtx;
@@ -354,6 +417,7 @@ export function createMenuScene() {
     aim = { x: shared.width / 2, y: shared.height / 2 };
     peakSliceBest = loadFruitBestScore();
     webShooterBest = loadShooterBestScore();
+    neonSerpentBest = loadSerpentBestScore();
     shared.ui.setHint(MENU_HINT);
     shared.ui.setLastEvent('Oyun seçim menüsü');
   }
@@ -426,7 +490,12 @@ export function createMenuScene() {
     // Oyun kartlari
     for (let i = 0; i < chooser.items.length; i += 1) {
       const item = chooser.items[i];
-      const best = item.id === 'fruit' ? peakSliceBest : webShooterBest;
+      const best =
+        item.id === 'fruit'
+          ? peakSliceBest
+          : item.id === 'serpent'
+            ? neonSerpentBest
+            : webShooterBest;
       drawCard(
         ctx,
         item,

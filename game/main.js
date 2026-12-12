@@ -7,6 +7,7 @@ import { createSceneManager } from './scene_manager.js';
 import { createMenuScene } from './menu_scene.js';
 import { createShooterScene } from './shooter_scene.js';
 import { createFruitScene } from './fruit_scene.js';
+import { createSerpentScene } from './serpent_scene.js';
 import {
   buildReplaySchedule,
   createReplayPlayer,
@@ -470,6 +471,7 @@ function initApp() {
   sceneManager.register(createMenuScene());
   sceneManager.register(createShooterScene());
   sceneManager.register(createFruitScene());
+  sceneManager.register(createSerpentScene());
   sceneManager.switchTo('menu');
 
   inputHub.subscribe((ev) => {

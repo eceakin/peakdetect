@@ -13,13 +13,13 @@ function centerOf(rect) {
   return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
-test('G2-1: klavye 1 (WEB) -> shooter, 2 (ICE) -> fruit secer; 3 (FIRE) yok sayilir', () => {
+test('G2-1: klavye 1 (WEB) -> shooter, 2 (ICE) -> fruit, 3 (FIRE) -> serpent secer', () => {
   const layout = createMenuLayout(960, 600);
   const chooser = createChooser(layout);
 
   assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'WEB', via: 'key' }), 'shooter');
   assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'ICE', via: 'key' }), 'fruit');
-  assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'FIRE', via: 'key' }), null);
+  assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'FIRE', via: 'key' }), 'serpent');
 });
 
 test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan ogeyi secer', () => {
@@ -32,18 +32,26 @@ test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan oge
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: -1 }), null);
   assert.equal(chooser.focusedIndex, 0);
 
-  // Saga gec
+  // Saga gec -> 1 ('fruit')
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
   assert.equal(chooser.focusedIndex, 1);
+
+  // Saga gec -> 2 ('serpent')
+  assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
+  assert.equal(chooser.focusedIndex, 2);
 
   // Sag kenarda durur
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
-  assert.equal(chooser.focusedIndex, 1);
+  assert.equal(chooser.focusedIndex, 2);
 
-  // Enter vurgulanani ('fruit') secer
+  // Enter vurgulanani ('serpent') secer
+  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'serpent');
+
+  // Sola don + Enter -> 'fruit', tekrar sola + Enter -> 'shooter'
+  chooserHandle(chooser, { type: 'nav', dir: -1 });
+  assert.equal(chooser.focusedIndex, 1);
   assert.equal(chooserHandle(chooser, { type: 'restart' }), 'fruit');
 
-  // Sola don + Enter -> 'shooter'
   chooserHandle(chooser, { type: 'nav', dir: -1 });
   assert.equal(chooser.focusedIndex, 0);
   assert.equal(chooserHandle(chooser, { type: 'restart' }), 'shooter');
@@ -145,14 +153,17 @@ test('oyun bitti secicisinde via:key yok sayilir; nisangah disaridayken kart har
 
 test('createMenuLayout ve createGameOverLayout sinirlar icinde ve ortusmeden olusur', () => {
   const menu = createMenuLayout(960, 600);
-  assert.equal(menu.length, 2);
+  assert.equal(menu.length, 3);
   assert.equal(menu[0].id, 'shooter');
   assert.equal(menu[0].title, 'Web Shooter');
   assert.equal(menu[1].id, 'fruit');
   assert.equal(menu[1].title, 'Peak Slice');
+  assert.equal(menu[2].id, 'serpent');
+  assert.equal(menu[2].title, 'Neon Serpent');
   assert.ok(menu[0].rect.x >= 0);
   assert.ok(menu[0].rect.x + menu[0].rect.w < menu[1].rect.x);
-  assert.ok(menu[1].rect.x + menu[1].rect.w <= 960);
+  assert.ok(menu[1].rect.x + menu[1].rect.w < menu[2].rect.x);
+  assert.ok(menu[2].rect.x + menu[2].rect.w <= 960);
 
   const over = createGameOverLayout(960, 600);
   assert.equal(over.length, 2);

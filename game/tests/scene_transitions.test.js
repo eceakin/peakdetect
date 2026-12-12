@@ -7,6 +7,7 @@ import { createSceneManager } from '../scene_manager.js';
 import { createMenuScene } from '../menu_scene.js';
 import { createShooterScene } from '../shooter_scene.js';
 import { createFruitScene } from '../fruit_scene.js';
+import { createSerpentScene } from '../serpent_scene.js';
 import { createMenuLayout } from '../menu_logic.js';
 import { getLandedWebs, resetEffects, resetWallCache } from '../effects.js';
 
@@ -105,6 +106,7 @@ function setupScenes() {
   mgr.register(createMenuScene());
   mgr.register(createShooterScene());
   mgr.register(createFruitScene());
+  mgr.register(createSerpentScene());
   mgr.switchTo('menu');
   mgr.update(16);
 
@@ -289,4 +291,55 @@ test('Peak Slice girisinde setAimMode(FREE), cikisinda setAimMode(HOLD) cagrilir
   mgr.update(16);
   assert.equal(mgr.getActiveName(), 'menu');
   assert.deepEqual(aimModes, ['FREE', 'HOLD']);
+
+  // Neon Serpent'e gir (3 / FIRE) -> FREE, cik (Esc) -> HOLD
+  mgr.handleEvent({ type: 'spell', gesture: 'FIRE', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'serpent');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE']);
+
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD']);
+});
+
+test('Neon Serpent sahnesinde spell/Enter yok sayilir; oyun bitince Enter tekrar, Esc menu', () => {
+  const { mgr, getRecenterCount } = setupScenes();
+
+  // 3 -> Neon Serpent
+  mgr.handleEvent({ type: 'spell', gesture: 'FIRE', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'serpent');
+  assert.equal(getRecenterCount(), 1);
+
+  // Oyun sirasinda spell ve Enter yok sayilir
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.handleEvent({ type: 'restart' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'serpent');
+
+  // Sag duvara dogru surup 3 cani bitir (dokunulmazlik sureleri dahil ilerlet)
+  let isGameOver = false;
+  for (let i = 0; i < 400; i += 1) {
+    mgr.handleEvent({ type: 'aim', x: W, y: H / 2 });
+    mgr.update(40);
+    const ctx = renderWithMockDom(mgr);
+    if (ctx.texts.includes('OYUN BİTTİ')) {
+      isGameOver = true;
+      break;
+    }
+  }
+  assert.equal(isGameOver, true, 'duvara carpmalarla oyun bitmeli');
+
+  // Enter -> yeniden baslar
+  mgr.handleEvent({ type: 'restart' });
+  mgr.update(16);
+  const ctxRestarted = renderWithMockDom(mgr);
+  assert.equal(ctxRestarted.texts.includes('OYUN BİTTİ'), false, 'Enter ile yeni oyun baslamali');
+
+  // Esc -> menuye doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
 });
