@@ -1527,7 +1527,7 @@ export function renderTowerSelectScene(
         stage.id === 'galata'
           ? 'KEDİ'
           : stage.id === 'izmir'
-            ? 'BOYOZ'
+            ? 'SİMİT'
             : 'TAHANLI PİDE';
       ctx.fillText(`HEDEF: ${stage.targetFloors} KAT · ${mascotLabel}`, x + w / 2, y + 230);
 
@@ -1980,192 +1980,267 @@ function drawGalataCat(ctx, r, facing, clockMs, boosted) {
 }
 
 /**
- * Izmir Saat Kulesi maskotu: kat kat citir altin Izmir boyozu!
+ * Izmir Saat Kulesi maskotu: gercekci burgu orgulu, bol susamli citir simit!
  */
-function drawIzmirBoyoz(ctx, r, facing, clockMs, boosted) {
+function drawIzmirSimit(ctx, r, facing, clockMs, boosted) {
   const dir = facing >= 0 ? 1 : -1;
   const steam = Math.sin(clockMs * 0.008) * 2;
   const glow = boosted ? '#39ff88' : '#ffd23f';
+  const ringR = r * 0.84;
+  const tubeW = r * 0.44;
 
   ctx.save();
 
-  // Ustten yukselen sicak firin buhari
-  ctx.strokeStyle = 'rgba(255, 248, 220, 0.45)';
-  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  // Sicak firin buhari
+  ctx.strokeStyle = 'rgba(255, 248, 220, 0.42)';
+  ctx.lineWidth = Math.max(1.2, r * 0.075);
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-r * 0.28, -r * 0.98);
-  ctx.quadraticCurveTo(-r * 0.4 + steam, -r * 1.32, -r * 0.22, -r * 1.54);
-  ctx.moveTo(r * 0.24, -r * 0.96);
-  ctx.quadraticCurveTo(r * 0.36 - steam, -r * 1.28, r * 0.18, -r * 1.5);
+  ctx.moveTo(-r * 0.28, -r * 1.06);
+  ctx.quadraticCurveTo(-r * 0.38 + steam, -r * 1.38, -r * 0.22, -r * 1.58);
+  ctx.moveTo(r * 0.24, -r * 1.04);
+  ctx.quadraticCurveTo(r * 0.36 - steam, -r * 1.36, r * 0.2, -r * 1.56);
   ctx.stroke();
 
-  // Kat kat altin-kahverengi firin hamuru govdesi (hafif yastikli boyoz formu)
+  // 1) Pekmezle kizarmis dis halka govdesi (ortasi gercek bos simit deligi!)
   ctx.shadowColor = glow;
-  ctx.shadowBlur = boosted ? 22 : 12;
-  if (typeof ctx.createRadialGradient === 'function') {
-    const g = ctx.createRadialGradient(-r * 0.22, -r * 0.28, r * 0.1, 0, r * 0.05, r * 1.18);
-    g.addColorStop(0, '#fde68a');
-    g.addColorStop(0.45, '#f59e0b');
-    g.addColorStop(0.82, '#b45309');
-    g.addColorStop(1, '#78350f');
-    ctx.fillStyle = g;
-  } else {
-    ctx.fillStyle = '#d97706';
-  }
+  ctx.shadowBlur = boosted ? 22 : 10;
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = tubeW + 2;
   ctx.beginPath();
-  if (typeof ctx.ellipse === 'function') {
-    ctx.ellipse(0, r * 0.06, r * 1.16, r * 0.92, 0, 0, TWO_PI);
-  } else {
-    ctx.arc(0, 0, r * 1.02, 0, TWO_PI);
-  }
-  ctx.fill();
+  ctx.arc(0, 0, ringR, 0, TWO_PI);
+  ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Boyozun ikonik citir spiral katman cizgileri
-  ctx.strokeStyle = 'rgba(120, 53, 15, 0.72)';
-  ctx.lineWidth = Math.max(1.5, r * 0.095);
+  // Ana altin-pekmez hamur halkasi
+  ctx.strokeStyle = '#c2691c';
+  ctx.lineWidth = tubeW;
   ctx.beginPath();
-  ctx.arc(0, -r * 0.02, r * 0.8, Math.PI * 1.05, Math.PI * 1.92);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, -r * 0.06, r * 0.56, Math.PI * 0.95, Math.PI * 1.85);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(-r * 0.06, -r * 0.12, r * 0.34, Math.PI * 1.1, Math.PI * 2.15);
+  ctx.arc(0, 0, ringR, 0, TWO_PI);
   ctx.stroke();
 
-  // Alt citir yaprak kenari
-  ctx.strokeStyle = '#fef08a';
-  ctx.lineWidth = Math.max(1.2, r * 0.075);
+  // Ust isik parlamasi (3D silindirik halka derinligi)
+  ctx.strokeStyle = '#eab354';
+  ctx.lineWidth = tubeW * 0.48;
   ctx.beginPath();
-  ctx.arc(0, r * 0.08, r * 0.92, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.arc(0, -r * 0.04, ringR, 0, TWO_PI);
   ctx.stroke();
 
-  // Sevimli gozler ve gulumseme
-  const lookX = dir * r * 0.14;
+  // 2) Simidin ikonik capraz burgu orgu bogumlari
+  const twists = 10;
+  for (let i = 0; i < twists; i += 1) {
+    const a = (i / twists) * TWO_PI;
+    const x1 = Math.cos(a) * (ringR - tubeW * 0.48);
+    const y1 = Math.sin(a) * (ringR - tubeW * 0.48);
+    const x2 = Math.cos(a + 0.24) * (ringR + tubeW * 0.48);
+    const y2 = Math.sin(a + 0.24) * (ringR + tubeW * 0.48);
+    ctx.strokeStyle = 'rgba(92, 34, 8, 0.65)';
+    ctx.lineWidth = Math.max(1.3, r * 0.085);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  // Ic halka kenar golgesi (deligin 3D derinligi)
+  ctx.strokeStyle = 'rgba(67, 20, 7, 0.72)';
+  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(2, ringR - tubeW * 0.48), 0, TWO_PI);
+  ctx.stroke();
+
+  // 3) Bol kavrulmus susam taneleri (tum halka boyunca yogun)
+  const sesameCount = 26;
+  for (let i = 0; i < sesameCount; i += 1) {
+    const a = (i / sesameCount) * TWO_PI + (i % 2) * 0.07;
+    const radialOffset = ((i % 3) - 1) * tubeW * 0.28;
+    const sr = ringR + radialOffset;
+    const sx = Math.cos(a) * sr;
+    const sy = Math.sin(a) * sr;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(a + 0.7);
+    ctx.fillStyle = i % 3 === 0 ? '#fde68a' : '#fffbeb';
+    ctx.beginPath();
+    if (typeof ctx.ellipse === 'function') {
+      ctx.ellipse(0, 0, Math.max(1.2, r * 0.095), Math.max(0.7, r * 0.05), 0, 0, TWO_PI);
+    } else {
+      ctx.arc(0, 0, Math.max(1, r * 0.07), 0, TWO_PI);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Ust kemerde ufak sevimli gozler (simit gorunumunu bozmadan canlilik verir)
+  const lookX = dir * r * 0.12;
   ctx.fillStyle = '#1c0f05';
   ctx.beginPath();
-  ctx.arc(lookX - r * 0.3, r * 0.08, r * 0.16, 0, TWO_PI);
-  ctx.arc(lookX + r * 0.3, r * 0.08, r * 0.16, 0, TWO_PI);
+  ctx.arc(lookX - r * 0.22, -ringR, r * 0.12, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.22, -ringR, r * 0.12, 0, TWO_PI);
   ctx.fill();
-
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(lookX - r * 0.34, r * 0.03, r * 0.06, 0, TWO_PI);
-  ctx.arc(lookX + r * 0.26, r * 0.03, r * 0.06, 0, TWO_PI);
+  ctx.arc(lookX - r * 0.25, -ringR - r * 0.04, r * 0.045, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.19, -ringR - r * 0.04, r * 0.045, 0, TWO_PI);
   ctx.fill();
-
-  // Pembe yanaklar + neseli agiz
-  ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
-  ctx.beginPath();
-  ctx.arc(lookX - r * 0.48, r * 0.24, r * 0.13, 0, TWO_PI);
-  ctx.arc(lookX + r * 0.48, r * 0.24, r * 0.13, 0, TWO_PI);
-  ctx.fill();
-
-  ctx.strokeStyle = '#3b1506';
-  ctx.lineWidth = Math.max(1.3, r * 0.08);
-  ctx.beginPath();
-  ctx.arc(lookX, r * 0.22, r * 0.2, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
 
   ctx.restore();
 }
 
 /**
- * Bursa Tophane maskotu: sicak susamli Bursa tahanli (tahinli) pidesi!
+ * Bursa Tophane maskotu: gercek tas firin Bursa tahanli (tahinli) pidesi!
+ * Kabarik yumusak kizarmis hamur kenari + icte koyu karamelize tahin-seker havuzu.
  */
 function drawBursaTahanli(ctx, r, facing, clockMs, boosted) {
   const dir = facing >= 0 ? 1 : -1;
   const steam = Math.sin(clockMs * 0.0085 + 1) * 2;
   const glow = boosted ? '#39ff88' : '#ff9f1c';
+  const rx = r * 1.24;
+  const ry = r * 0.98;
 
   ctx.save();
 
-  // Sicak tahinli pide buhari
-  ctx.strokeStyle = 'rgba(255, 245, 220, 0.45)';
-  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  // Tas firindan yeni cikmis sicak buhar
+  ctx.strokeStyle = 'rgba(255, 245, 225, 0.45)';
+  ctx.lineWidth = Math.max(1.2, r * 0.075);
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-r * 0.24, -r * 1.02);
-  ctx.quadraticCurveTo(-r * 0.36 + steam, -r * 1.36, -r * 0.18, -r * 1.56);
-  ctx.moveTo(r * 0.24, -r * 1.0);
-  ctx.quadraticCurveTo(r * 0.36 - steam, -r * 1.34, r * 0.18, -r * 1.54);
+  ctx.moveTo(-r * 0.3, -ry - r * 0.04);
+  ctx.quadraticCurveTo(-r * 0.42 + steam, -ry - r * 0.38, -r * 0.22, -ry - r * 0.58);
+  ctx.moveTo(r * 0.28, -ry - r * 0.02);
+  ctx.quadraticCurveTo(r * 0.4 - steam, -ry - r * 0.34, r * 0.2, -ry - r * 0.54);
   ctx.stroke();
 
-  // Dis kabarik kizarmis yuvarlak pide simidi
-  ctx.shadowColor = glow;
-  ctx.shadowBlur = boosted ? 22 : 12;
-  if (typeof ctx.createRadialGradient === 'function') {
-    const g = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.2, 0, 0, r * 1.15);
-    g.addColorStop(0, '#fcd34d');
-    g.addColorStop(0.65, '#d97706');
-    g.addColorStop(1, '#92400e');
-    ctx.fillStyle = g;
+  // 1) Alt 3D kabarik firin tabani golgesi
+  ctx.fillStyle = '#5c280b';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(0, r * 0.14, rx * 1.01, ry * 0.98, 0, 0, TWO_PI);
   } else {
-    ctx.fillStyle = '#d97706';
+    ctx.arc(0, r * 0.1, r * 1.08, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // 2) Kabarik, krem-altin kizarmis yumusak pide hamuru kenari
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = boosted ? 22 : 10;
+  if (typeof ctx.createRadialGradient === 'function') {
+    const dough = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.2, 0, 0, rx * 1.08);
+    dough.addColorStop(0, '#fae0b0');
+    dough.addColorStop(0.62, '#e2a962');
+    dough.addColorStop(0.88, '#b56728');
+    dough.addColorStop(1, '#7c3a12');
+    ctx.fillStyle = dough;
+  } else {
+    ctx.fillStyle = '#d99b52';
   }
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.08, 0, TWO_PI);
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(0, 0, rx, ry, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(0, 0, r * 1.1, 0, TWO_PI);
+  }
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Ortadaki bol parlak karamel-tahin cukuru
-  if (typeof ctx.createRadialGradient === 'function') {
-    const tg = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.08, 0, 0, r * 0.78);
-    tg.addColorStop(0, '#fef08a');
-    tg.addColorStop(0.42, '#eab308');
-    tg.addColorStop(0.82, '#a16207');
-    tg.addColorStop(1, '#713f12');
-    ctx.fillStyle = tg;
-  } else {
-    ctx.fillStyle = '#ca8a04';
-  }
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.76, 0, TWO_PI);
-  ctx.fill();
-
-  // Tahin icinde parlayan karamel kivrimi
-  ctx.strokeStyle = 'rgba(255, 251, 235, 0.55)';
-  ctx.lineWidth = Math.max(1.2, r * 0.08);
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.52, -Math.PI * 0.85, -Math.PI * 0.15);
-  ctx.stroke();
-
-  // Kenar hamurunda susam tanecikleri
-  ctx.fillStyle = '#fffbeb';
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * TWO_PI + 0.2;
+  // Hamur kenarindaki dogal tas firin kizarma lekeleri (kabarciklar)
+  const blisters = [
+    { a: -2.4, d: 0.88, s: 0.15 },
+    { a: -1.1, d: 0.9, s: 0.13 },
+    { a: -0.2, d: 0.89, s: 0.14 },
+    { a: 0.9, d: 0.88, s: 0.16 },
+    { a: 2.1, d: 0.89, s: 0.14 },
+    { a: 2.9, d: 0.87, s: 0.13 },
+  ];
+  ctx.fillStyle = 'rgba(130, 58, 16, 0.55)';
+  for (const bl of blisters) {
     ctx.beginPath();
-    ctx.arc(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92, Math.max(1.1, r * 0.075), 0, TWO_PI);
+    if (typeof ctx.ellipse === 'function') {
+      ctx.ellipse(
+        Math.cos(bl.a) * rx * bl.d,
+        Math.sin(bl.a) * ry * bl.d,
+        r * bl.s,
+        r * bl.s * 0.65,
+        bl.a + Math.PI / 2,
+        0,
+        TWO_PI,
+      );
+    } else {
+      ctx.arc(Math.cos(bl.a) * rx * bl.d, Math.sin(bl.a) * ry * bl.d, r * bl.s * 0.8, 0, TWO_PI);
+    }
     ctx.fill();
   }
 
-  // Sevimli gozler ve gulumseme
+  // 3) Ortadaki derin tahin cukuru + ic hamur kenar golgesi
+  ctx.fillStyle = '#472009';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(0, r * 0.03, rx * 0.73, ry * 0.69, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(0, r * 0.02, r * 0.76, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // Gercek kavrulmus susam tahini + erimis seker karamel havuzu
+  if (typeof ctx.createRadialGradient === 'function') {
+    const tahini = ctx.createRadialGradient(-r * 0.14, -r * 0.1, r * 0.06, 0, r * 0.04, rx * 0.72);
+    tahini.addColorStop(0, '#dca152');
+    tahini.addColorStop(0.38, '#b6712a');
+    tahini.addColorStop(0.75, '#7e4214');
+    tahini.addColorStop(1, '#4f2409');
+    ctx.fillStyle = tahini;
+  } else {
+    ctx.fillStyle = '#9a581f';
+  }
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(0, r * 0.05, rx * 0.69, ry * 0.64, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(0, r * 0.04, r * 0.72, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // Tahin yuzeyindeki kremamsi mermerimsi tahin dalgalari ve erimis seker isiltisi
+  ctx.strokeStyle = 'rgba(243, 210, 153, 0.58)';
+  ctx.lineWidth = Math.max(1.3, r * 0.09);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-rx * 0.42, -ry * 0.12);
+  ctx.quadraticCurveTo(-rx * 0.08, -ry * 0.34, rx * 0.34, -ry * 0.08);
+  ctx.moveTo(-rx * 0.34, ry * 0.22);
+  ctx.quadraticCurveTo(rx * 0.05, ry * 0.06, rx * 0.38, ry * 0.24);
+  ctx.stroke();
+
+  // Firinda karamelize olmus koyu tahin kabarciklari
+  ctx.fillStyle = 'rgba(69, 26, 3, 0.52)';
+  ctx.beginPath();
+  ctx.arc(-r * 0.28, r * 0.24, r * 0.11, 0, TWO_PI);
+  ctx.arc(r * 0.34, -r * 0.12, r * 0.09, 0, TWO_PI);
+  ctx.arc(r * 0.14, r * 0.3, r * 0.08, 0, TWO_PI);
+  ctx.fill();
+
+  // Islak erimis tahin parlama yansimasi
+  ctx.fillStyle = 'rgba(255, 250, 235, 0.38)';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(-r * 0.22, -r * 0.2, r * 0.24, r * 0.08, -0.35, 0, TWO_PI);
+  } else {
+    ctx.arc(-r * 0.22, -r * 0.2, r * 0.12, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // Sevimli kucuk gozler (ust hamur kenarinda, tahin havuzunu kapatmadan)
   const lookX = dir * r * 0.12;
   ctx.fillStyle = '#1c0f05';
   ctx.beginPath();
-  ctx.arc(lookX - r * 0.26, -r * 0.04, r * 0.15, 0, TWO_PI);
-  ctx.arc(lookX + r * 0.26, -r * 0.04, r * 0.15, 0, TWO_PI);
+  ctx.arc(lookX - r * 0.22, -ry * 0.78, r * 0.12, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.22, -ry * 0.78, r * 0.12, 0, TWO_PI);
   ctx.fill();
-
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(lookX - r * 0.3, -r * 0.09, r * 0.055, 0, TWO_PI);
-  ctx.arc(lookX + r * 0.22, -r * 0.09, r * 0.055, 0, TWO_PI);
+  ctx.arc(lookX - r * 0.25, -ry * 0.82, r * 0.045, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.19, -ry * 0.82, r * 0.045, 0, TWO_PI);
   ctx.fill();
-
-  ctx.fillStyle = 'rgba(251, 113, 133, 0.5)';
-  ctx.beginPath();
-  ctx.arc(lookX - r * 0.42, r * 0.14, r * 0.11, 0, TWO_PI);
-  ctx.arc(lookX + r * 0.42, r * 0.14, r * 0.11, 0, TWO_PI);
-  ctx.fill();
-
-  ctx.strokeStyle = '#3b1506';
-  ctx.lineWidth = Math.max(1.3, r * 0.08);
-  ctx.beginPath();
-  ctx.arc(lookX, r * 0.12, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
 
   ctx.restore();
 }
@@ -2176,7 +2251,7 @@ function drawStageMascot(ctx, stageId, cx, cy, r, facing, clockMs, boosted) {
   if (stageId === 'galata') {
     drawGalataCat(ctx, r, facing, clockMs, boosted);
   } else if (stageId === 'izmir') {
-    drawIzmirBoyoz(ctx, r, facing, clockMs, boosted);
+    drawIzmirSimit(ctx, r, facing, clockMs, boosted);
   } else {
     drawBursaTahanli(ctx, r, facing, clockMs, boosted);
   }

@@ -155,7 +155,7 @@ test('NTR-3: kule secim ekrani 3 kuleyi cizer ve save/restore dengelidir', () =>
   assert.ok(ctx.texts.includes('İZMİR SAAT KULESİ'));
   assert.ok(ctx.texts.includes('BURSA TOPHANE'));
   assert.ok(ctx.texts.some((t) => t.includes('KEDİ')));
-  assert.ok(ctx.texts.some((t) => t.includes('BOYOZ')));
+  assert.ok(ctx.texts.some((t) => t.includes('SİMİT')));
   assert.ok(ctx.texts.some((t) => t.includes('TAHANLI PİDE')));
 });
 
