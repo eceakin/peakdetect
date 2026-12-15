@@ -10,6 +10,7 @@ import { createFruitScene } from '../fruit_scene.js';
 import { createSerpentScene } from '../serpent_scene.js';
 import { createTowerScene } from '../tower_scene.js';
 import { createBrickScene } from '../brick_scene.js';
+import { createFrenzyScene } from '../frenzy_scene.js';
 import { createMenuLayout } from '../menu_logic.js';
 import { getLandedWebs, resetEffects, resetWallCache } from '../effects.js';
 
@@ -111,6 +112,7 @@ function setupScenes() {
   mgr.register(createSerpentScene());
   mgr.register(createTowerScene());
   mgr.register(createBrickScene());
+  mgr.register(createFrenzyScene());
   mgr.switchTo('menu');
   mgr.update(16);
 
@@ -414,6 +416,29 @@ test('Neon Brick sahnesi: 5 ile acilir, FREE/HOLD modu gonderir ve Esc ile menuy
   mgr.update(40);
   const ctxPlay = renderWithMockDom(mgr);
   assert.ok(ctxPlay.texts.includes('NEON BRICK'));
+
+  // Esc -> menuye doner ve HOLD gonderir
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.equal(aimModes[aimModes.length - 1], 'HOLD');
+});
+
+test('Neon Frenzy sahnesi: 6 ile acilir, FREE/HOLD modu gonderir ve Esc ile menuye doner', () => {
+  const { mgr, aimModes, getRecenterCount } = setupScenes();
+
+  mgr.handleEvent({ type: 'shortcut', index: 5 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'frenzy');
+  assert.equal(getRecenterCount(), 1);
+  assert.equal(aimModes[aimModes.length - 1], 'FREE');
+
+  // Imlec + tiklama (dash) ile ilerler ve cizim hatasiz calisir
+  mgr.handleEvent({ type: 'aim', x: 640, y: 260 });
+  mgr.handleEvent({ type: 'click', x: 640, y: 260 });
+  mgr.update(40);
+  const ctxPlay = renderWithMockDom(mgr);
+  assert.ok(ctxPlay.texts.includes('NEON FRENZY'));
 
   // Esc -> menuye doner ve HOLD gonderir
   mgr.handleEvent({ type: 'menu' });

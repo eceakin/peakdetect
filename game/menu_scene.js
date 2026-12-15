@@ -1,12 +1,13 @@
-// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice / Neon Serpent / Neon Tower / Neon Brick).
+// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (6 oyun).
 
 import { createChooser, chooserHandle, createMenuLayout } from './menu_logic.js';
 import { loadBestScore as loadFruitBestScore } from './fruit_render.js';
 import { loadBestScore as loadSerpentBestScore } from './serpent_render.js';
 import { loadBestScore as loadTowerBestScore } from './tower_render.js';
 import { loadBestScore as loadBrickBestScore } from './brick_render.js';
+import { loadBestScore as loadFrenzyBestScore } from './frenzy_render.js';
 
-const MENU_HINT = '1 2 3 4 5 oyun seç · ← → Enter başla · Space ortala · fare / kart';
+const MENU_HINT = '1 2 3 4 5 6 oyun seç · ← → Enter başla · Space ortala · fare / kart';
 const SHOOTER_BEST_KEY = 'peakdetect.webshooter.best';
 
 function formatBestScore(score) {
@@ -356,6 +357,70 @@ function drawNeonBrickIcon(ctx, cx, cy) {
   ctx.restore();
 }
 
+function drawNeonFrenzyIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Buyuk neon mercan balik (sol/orta)
+  ctx.shadowColor = '#ff5e7e';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ff5e7e';
+  // Kuyruk
+  ctx.beginPath();
+  ctx.moveTo(-22, 0);
+  ctx.lineTo(-42, -16);
+  ctx.lineTo(-34, 0);
+  ctx.lineTo(-42, 16);
+  ctx.closePath();
+  ctx.fill();
+  // Govde
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(-6, 0, 24, 16, 0, 0, Math.PI * 2);
+  } else {
+    ctx.arc(-6, 0, 18, 0, Math.PI * 2);
+  }
+  ctx.fill();
+
+  // Goz
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(6, -4, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(7.4, -4, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Kucuk camgobegi av balik (sagda)
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#22e6ff';
+  ctx.beginPath();
+  ctx.arc(34, -4, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(26, -4);
+  ctx.lineTo(20, -10);
+  ctx.lineTo(20, 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kabarciklar
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffd23f';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(16, -24, 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(26, -30, 2.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawCrosshair(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -425,7 +490,9 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
             ? 'rgba(255, 43, 214, 0.14)'
             : item.id === 'brick'
               ? 'rgba(255, 210, 63, 0.14)'
-              : 'rgba(255, 159, 28, 0.14)';
+              : item.id === 'frenzy'
+                ? 'rgba(255, 94, 126, 0.14)'
+                : 'rgba(255, 159, 28, 0.14)';
     inner.addColorStop(0, innerColor);
     inner.addColorStop(1, 'rgba(18, 6, 55, 0)');
     ctx.fillStyle = inner;
@@ -481,6 +548,8 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
     drawNeonTowerIcon(ctx, 0, 0);
   } else if (item.id === 'brick') {
     drawNeonBrickIcon(ctx, 0, 0);
+  } else if (item.id === 'frenzy') {
+    drawNeonFrenzyIcon(ctx, 0, 0);
   } else {
     drawPeakSliceIcon(ctx, 0, 0);
   }
@@ -517,6 +586,7 @@ export function createMenuScene() {
   let neonSerpentBest = 0;
   let neonTowerBest = 0;
   let neonBrickBest = 0;
+  let neonFrenzyBest = 0;
 
   function enter(sharedCtx) {
     shared = sharedCtx;
@@ -528,6 +598,7 @@ export function createMenuScene() {
     neonSerpentBest = loadSerpentBestScore();
     neonTowerBest = loadTowerBestScore();
     neonBrickBest = loadBrickBestScore();
+    neonFrenzyBest = loadFrenzyBestScore();
     shared.ui.setHint(MENU_HINT);
     shared.ui.setLastEvent('Oyun seçim menüsü');
   }
@@ -609,7 +680,9 @@ export function createMenuScene() {
               ? neonTowerBest
               : item.id === 'brick'
                 ? neonBrickBest
-                : webShooterBest;
+                : item.id === 'frenzy'
+                  ? neonFrenzyBest
+                  : webShooterBest;
       drawCard(
         ctx,
         item,

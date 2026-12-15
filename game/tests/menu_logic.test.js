@@ -13,7 +13,7 @@ function centerOf(rect) {
   return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
-test('G2-1: klavye 1->shooter, 2->fruit, 3->serpent, 4->tower, 5->brick secer', () => {
+test('G2-1: klavye 1->shooter, 2->fruit, 3->serpent, 4->tower, 5->brick, 6->frenzy secer', () => {
   const layout = createMenuLayout(960, 600);
   const chooser = createChooser(layout);
 
@@ -22,6 +22,7 @@ test('G2-1: klavye 1->shooter, 2->fruit, 3->serpent, 4->tower, 5->brick secer', 
   assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'FIRE', via: 'key' }), 'serpent');
   assert.equal(chooserHandle(chooser, { type: 'shortcut', index: 3 }), 'tower');
   assert.equal(chooserHandle(chooser, { type: 'shortcut', index: 4 }), 'brick');
+  assert.equal(chooserHandle(chooser, { type: 'shortcut', index: 5 }), 'frenzy');
 });
 
 test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan ogeyi secer', () => {
@@ -34,7 +35,7 @@ test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan oge
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: -1 }), null);
   assert.equal(chooser.focusedIndex, 0);
 
-  // Saga gec -> 1 ('fruit') -> 2 ('serpent') -> 3 ('tower') -> 4 ('brick')
+  // Saga gec -> 1 ('fruit') -> 2 ('serpent') -> 3 ('tower') -> 4 ('brick') -> 5 ('frenzy')
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
   assert.equal(chooser.focusedIndex, 1);
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
@@ -43,18 +44,20 @@ test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan oge
   assert.equal(chooser.focusedIndex, 3);
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
   assert.equal(chooser.focusedIndex, 4);
+  assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
+  assert.equal(chooser.focusedIndex, 5);
 
   // Sag kenarda durur
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
-  assert.equal(chooser.focusedIndex, 4);
+  assert.equal(chooser.focusedIndex, 5);
 
-  // Enter vurgulanani ('brick') secer
-  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'brick');
+  // Enter vurgulanani ('frenzy') secer
+  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'frenzy');
 
-  // Sola don + Enter -> 'tower'
+  // Sola don + Enter -> 'brick'
   chooserHandle(chooser, { type: 'nav', dir: -1 });
-  assert.equal(chooser.focusedIndex, 3);
-  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'tower');
+  assert.equal(chooser.focusedIndex, 4);
+  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'brick');
 });
 
 test('G2-3: nisangah kartin ustundeyken via:card hareketi (WEB, ICE, FIRE) o karti secer', () => {
@@ -153,7 +156,7 @@ test('oyun bitti secicisinde via:key yok sayilir; nisangah disaridayken kart har
 
 test('createMenuLayout ve createGameOverLayout sinirlar icinde ve ortusmeden olusur', () => {
   const menu = createMenuLayout(960, 600);
-  assert.equal(menu.length, 5);
+  assert.equal(menu.length, 6);
   assert.equal(menu[0].id, 'shooter');
   assert.equal(menu[0].title, 'Web Shooter');
   assert.equal(menu[1].id, 'fruit');
@@ -164,6 +167,8 @@ test('createMenuLayout ve createGameOverLayout sinirlar icinde ve ortusmeden olu
   assert.equal(menu[3].title, 'Neon Tower');
   assert.equal(menu[4].id, 'brick');
   assert.equal(menu[4].title, 'Neon Brick');
+  assert.equal(menu[5].id, 'frenzy');
+  assert.equal(menu[5].title, 'Neon Frenzy');
 
   // Tum kartlar sinirlar icinde ve hicbiri birbiriyle ortusmez
   for (let i = 0; i < menu.length; i += 1) {

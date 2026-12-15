@@ -48,6 +48,9 @@ export function keyToHubEvent(code, key) {
   if (code === 'Digit5' || key === '5') {
     return { type: 'shortcut', index: 4 };
   }
+  if (code === 'Digit6' || key === '6') {
+    return { type: 'shortcut', index: 5 };
+  }
   return null;
 }
 

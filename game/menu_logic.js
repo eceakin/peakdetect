@@ -140,8 +140,8 @@ export function chooserHandle(state, ev) {
 }
 
 /**
- * Ana menu icin 5 kartlik iki satirli yerlesim uretir (ust 3 + alt 2 ortali):
- * 'shooter', 'fruit', 'serpent', 'tower', 'brick'.
+ * Ana menu icin 6 kartlik iki satirli yerlesim uretir (ust 3 + alt 3):
+ * 'shooter', 'fruit', 'serpent', 'tower', 'brick', 'frenzy'.
  */
 export function createMenuLayout(width, height) {
   const defs = [
@@ -179,6 +179,13 @@ export function createMenuLayout(width, height) {
       subtitle: 'Raket · tuğla · power-up',
       keyLabel: '5',
       accent: '#ffd23f',
+    },
+    {
+      id: 'frenzy',
+      title: 'Neon Frenzy',
+      subtitle: 'Büyü · küçükleri ye · kaç',
+      keyLabel: '6',
+      accent: '#ff5e7e',
     },
   ];
 
