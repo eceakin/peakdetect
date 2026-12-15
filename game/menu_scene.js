@@ -1,11 +1,12 @@
-// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice / Neon Serpent / Neon Tower).
+// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice / Neon Serpent / Neon Tower / Neon Brick).
 
 import { createChooser, chooserHandle, createMenuLayout } from './menu_logic.js';
 import { loadBestScore as loadFruitBestScore } from './fruit_render.js';
 import { loadBestScore as loadSerpentBestScore } from './serpent_render.js';
 import { loadBestScore as loadTowerBestScore } from './tower_render.js';
+import { loadBestScore as loadBrickBestScore } from './brick_render.js';
 
-const MENU_HINT = '1 2 3 4 oyun seç · ← → Enter başla · Space ortala · fare / kart';
+const MENU_HINT = '1 2 3 4 5 oyun seç · ← → Enter başla · Space ortala · fare / kart';
 const SHOOTER_BEST_KEY = 'peakdetect.webshooter.best';
 
 function formatBestScore(score) {
@@ -314,6 +315,47 @@ function drawNeonTowerIcon(ctx, cx, cy) {
   ctx.restore();
 }
 
+function drawNeonBrickIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // 2 satir neon tugla
+  const rows = [
+    { y: -32, colors: ['#ff2bd6', '#ffd23f', '#22e6ff'] },
+    { y: -16, colors: ['#39ff88', '#ff9f1c', '#a855f7'] },
+  ];
+  for (const row of rows) {
+    for (let i = 0; i < 3; i += 1) {
+      const bx = -44 + i * 31;
+      ctx.fillStyle = row.colors[i];
+      drawRoundedRect(ctx, bx, row.y, 26, 11, 3);
+      ctx.fill();
+    }
+  }
+
+  // Parlayan top
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#22e6ff';
+  ctx.beginPath();
+  ctx.arc(8, 6, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(6.5, 4.5, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Altin neon raket
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffd23f';
+  drawRoundedRect(ctx, -32, 24, 64, 10, 5);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawCrosshair(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -381,7 +423,9 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
           ? 'rgba(34, 230, 255, 0.14)'
           : item.id === 'tower'
             ? 'rgba(255, 43, 214, 0.14)'
-            : 'rgba(255, 159, 28, 0.14)';
+            : item.id === 'brick'
+              ? 'rgba(255, 210, 63, 0.14)'
+              : 'rgba(255, 159, 28, 0.14)';
     inner.addColorStop(0, innerColor);
     inner.addColorStop(1, 'rgba(18, 6, 55, 0)');
     ctx.fillStyle = inner;
@@ -395,18 +439,18 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   ctx.strokeStyle = isFocused ? item.accent : '#3b2a7a';
   ctx.stroke();
 
-  // Sol ust tus numarasi kutusu (1 / 2)
-  const badgeSize = 32;
-  const badgeX = x + 18;
-  const badgeY = y + 18;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 7);
+  // Sol ust tus numarasi kutusu (1..5)
+  const badgeSize = 26;
+  const badgeX = x + 14;
+  const badgeY = y + 12;
+  drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 6);
   ctx.fillStyle = 'rgba(11, 3, 38, 0.7)';
   ctx.fill();
   ctx.strokeStyle = item.accent;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  ctx.font = '400 16px Audiowide, sans-serif';
+  ctx.font = '400 13px Audiowide, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = item.accent;
@@ -414,20 +458,20 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
 
   // Nisanda rozeti (sag ust)
   if (isHovered) {
-    ctx.font = '700 12px Rajdhani, sans-serif';
+    ctx.font = '700 11px Rajdhani, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffd23f';
-    ctx.fillText('NİŞANDA', x + w - 18, badgeY + badgeSize / 2);
+    ctx.fillText('NİŞANDA', x + w - 14, badgeY + badgeSize / 2);
   }
 
-  // Ortadaki oyun simgesi (4 kartlik yerlesime uyumlu olcek)
+  // Ortadaki oyun simgesi (iki satirli yerlesime uyumlu olcek)
   const iconCx = x + w / 2;
-  const iconCy = y + 96;
+  const iconCy = y + 60;
   ctx.save();
   ctx.translate(iconCx, iconCy);
   if (typeof ctx.scale === 'function') {
-    ctx.scale(0.84, 0.84);
+    ctx.scale(0.66, 0.66);
   }
   if (item.id === 'shooter') {
     drawWebShooterIcon(ctx, 0, 0);
@@ -435,6 +479,8 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
     drawNeonSerpentIcon(ctx, 0, 0);
   } else if (item.id === 'tower') {
     drawNeonTowerIcon(ctx, 0, 0);
+  } else if (item.id === 'brick') {
+    drawNeonBrickIcon(ctx, 0, 0);
   } else {
     drawPeakSliceIcon(ctx, 0, 0);
   }
@@ -443,20 +489,20 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   // Oyun adi (Audiowide, buyuk harf - Ingilizce ozel ad oldugu icin toUpperCase)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '400 16px Audiowide, sans-serif';
+  ctx.font = '400 15px Audiowide, sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 186);
+  ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 116);
 
   // Aciklama (Rajdhani, text-2)
   ctx.font = '500 13px Rajdhani, sans-serif';
   ctx.fillStyle = '#b9b0e6';
-  ctx.fillText(item.subtitle, x + w / 2, y + 212);
+  ctx.fillText(item.subtitle, x + w / 2, y + 137);
 
   // En yuksek skor (gold, Audiowide)
   if (bestScore > 0) {
-    ctx.font = '400 12px Audiowide, sans-serif';
+    ctx.font = '400 11px Audiowide, sans-serif';
     ctx.fillStyle = '#ffd23f';
-    ctx.fillText(`EN YÜKSEK · ${formatBestScore(bestScore)}`, x + w / 2, y + 246);
+    ctx.fillText(`EN YÜKSEK · ${formatBestScore(bestScore)}`, x + w / 2, y + 159);
   }
 
   ctx.restore();
@@ -470,6 +516,7 @@ export function createMenuScene() {
   let webShooterBest = 0;
   let neonSerpentBest = 0;
   let neonTowerBest = 0;
+  let neonBrickBest = 0;
 
   function enter(sharedCtx) {
     shared = sharedCtx;
@@ -480,6 +527,7 @@ export function createMenuScene() {
     webShooterBest = loadShooterBestScore();
     neonSerpentBest = loadSerpentBestScore();
     neonTowerBest = loadTowerBestScore();
+    neonBrickBest = loadBrickBestScore();
     shared.ui.setHint(MENU_HINT);
     shared.ui.setLastEvent('Oyun seçim menüsü');
   }
@@ -559,7 +607,9 @@ export function createMenuScene() {
             ? neonSerpentBest
             : item.id === 'tower'
               ? neonTowerBest
-              : webShooterBest;
+              : item.id === 'brick'
+                ? neonBrickBest
+                : webShooterBest;
       drawCard(
         ctx,
         item,

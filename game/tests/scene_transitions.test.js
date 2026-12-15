@@ -9,6 +9,7 @@ import { createShooterScene } from '../shooter_scene.js';
 import { createFruitScene } from '../fruit_scene.js';
 import { createSerpentScene } from '../serpent_scene.js';
 import { createTowerScene } from '../tower_scene.js';
+import { createBrickScene } from '../brick_scene.js';
 import { createMenuLayout } from '../menu_logic.js';
 import { getLandedWebs, resetEffects, resetWallCache } from '../effects.js';
 
@@ -109,6 +110,7 @@ function setupScenes() {
   mgr.register(createFruitScene());
   mgr.register(createSerpentScene());
   mgr.register(createTowerScene());
+  mgr.register(createBrickScene());
   mgr.switchTo('menu');
   mgr.update(16);
 
@@ -396,4 +398,26 @@ test('Neon Tower 3 kule secimi: kilitli kule acilmaz, Galata baslar, Esc kule se
   mgr.handleEvent({ type: 'menu' });
   mgr.update(16);
   assert.equal(mgr.getActiveName(), 'menu');
+});
+
+test('Neon Brick sahnesi: 5 ile acilir, FREE/HOLD modu gonderir ve Esc ile menuye doner', () => {
+  const { mgr, aimModes, getRecenterCount } = setupScenes();
+
+  mgr.handleEvent({ type: 'shortcut', index: 4 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'brick');
+  assert.equal(getRecenterCount(), 1);
+  assert.equal(aimModes[aimModes.length - 1], 'FREE');
+
+  // Tiklama ile top firlatilir ve cizim hatasiz calisir
+  mgr.handleEvent({ type: 'click', x: W / 2, y: H / 2 });
+  mgr.update(40);
+  const ctxPlay = renderWithMockDom(mgr);
+  assert.ok(ctxPlay.texts.includes('NEON BRICK'));
+
+  // Esc -> menuye doner ve HOLD gonderir
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.equal(aimModes[aimModes.length - 1], 'HOLD');
 });

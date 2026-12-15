@@ -1,9 +1,10 @@
 // menu_logic.js - Saf secici (menu ve oyun bitti ekranlari icin) ve yerlesim hesaplayici.
 // DOM/Canvas bagimliligi yoktur; Node.js ile dogrudan test edilir.
 
-export const MENU_CARD_WIDTH = 204;       // px - menu karti genisligi
-export const MENU_CARD_HEIGHT = 274;      // px - menu karti yuksekligi
-export const MENU_CARD_GAP = 18;          // px - menu kartlari arasi bosluk
+export const MENU_CARD_WIDTH = 264;       // px - menu karti genisligi
+export const MENU_CARD_HEIGHT = 176;      // px - menu karti yuksekligi
+export const MENU_CARD_GAP = 22;          // px - menu kartlari yatay bosluk
+export const MENU_ROW_GAP = 16;           // px - menu satirlari dikey bosluk
 export const MENU_CARD_Y_OFFSET = 14;     // px - menu kartlarinin dikey merkezden kaymasi
 
 export const GAMEOVER_BTN_WIDTH = 210;    // px - oyun bitti dugmesi genisligi
@@ -139,23 +140,17 @@ export function chooserHandle(state, ev) {
 }
 
 /**
- * Ana menu icin dort kartlik yerlesim uretir:
- * 'shooter' ("Web Shooter"), 'fruit' ("Peak Slice"), 'serpent' ("Neon Serpent"), 'tower' ("Neon Tower").
+ * Ana menu icin 5 kartlik iki satirli yerlesim uretir (ust 3 + alt 2 ortali):
+ * 'shooter', 'fruit', 'serpent', 'tower', 'brick'.
  */
 export function createMenuLayout(width, height) {
-  const count = 4;
-  const totalW = MENU_CARD_WIDTH * count + MENU_CARD_GAP * (count - 1);
-  const startX = Math.round((width - totalW) / 2);
-  const y = Math.round((height - MENU_CARD_HEIGHT) / 2 + MENU_CARD_Y_OFFSET);
-
-  return [
+  const defs = [
     {
       id: 'shooter',
       title: 'Web Shooter',
       subtitle: 'Ağ · Buz · Ateş dalgaları',
       keyLabel: '1',
       accent: '#39ff88',
-      rect: { x: startX, y, w: MENU_CARD_WIDTH, h: MENU_CARD_HEIGHT },
     },
     {
       id: 'fruit',
@@ -163,12 +158,6 @@ export function createMenuLayout(width, height) {
       subtitle: 'Meyveleri hızla kes',
       keyLabel: '2',
       accent: '#ff9f1c',
-      rect: {
-        x: startX + MENU_CARD_WIDTH + MENU_CARD_GAP,
-        y,
-        w: MENU_CARD_WIDTH,
-        h: MENU_CARD_HEIGHT,
-      },
     },
     {
       id: 'serpent',
@@ -176,12 +165,6 @@ export function createMenuLayout(width, height) {
       subtitle: 'Küre topla · tuzaktan kaç',
       keyLabel: '3',
       accent: '#22e6ff',
-      rect: {
-        x: startX + (MENU_CARD_WIDTH + MENU_CARD_GAP) * 2,
-        y,
-        w: MENU_CARD_WIDTH,
-        h: MENU_CARD_HEIGHT,
-      },
     },
     {
       id: 'tower',
@@ -189,14 +172,36 @@ export function createMenuLayout(width, height) {
       subtitle: 'Galata · İzmir · Bursa',
       keyLabel: '4',
       accent: '#ff2bd6',
-      rect: {
-        x: startX + (MENU_CARD_WIDTH + MENU_CARD_GAP) * 3,
-        y,
-        w: MENU_CARD_WIDTH,
-        h: MENU_CARD_HEIGHT,
-      },
+    },
+    {
+      id: 'brick',
+      title: 'Neon Brick',
+      subtitle: 'Raket · tuğla · power-up',
+      keyLabel: '5',
+      accent: '#ffd23f',
     },
   ];
+
+  const topCount = 3;
+  const bottomCount = defs.length - topCount;
+  const totalH = MENU_CARD_HEIGHT * 2 + MENU_ROW_GAP;
+  const startY = Math.round((height - totalH) / 2 + MENU_CARD_Y_OFFSET + 14);
+  const topW = MENU_CARD_WIDTH * topCount + MENU_CARD_GAP * (topCount - 1);
+  const topStartX = Math.round((width - topW) / 2);
+  const bottomW = MENU_CARD_WIDTH * bottomCount + MENU_CARD_GAP * Math.max(0, bottomCount - 1);
+  const bottomStartX = Math.round((width - bottomW) / 2);
+
+  return defs.map((def, i) => {
+    const isTop = i < topCount;
+    const col = isTop ? i : i - topCount;
+    const rowStartX = isTop ? topStartX : bottomStartX;
+    const x = rowStartX + col * (MENU_CARD_WIDTH + MENU_CARD_GAP);
+    const y = isTop ? startY : startY + MENU_CARD_HEIGHT + MENU_ROW_GAP;
+    return {
+      ...def,
+      rect: { x, y, w: MENU_CARD_WIDTH, h: MENU_CARD_HEIGHT },
+    };
+  });
 }
 
 /**

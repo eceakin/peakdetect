@@ -13,7 +13,7 @@ function centerOf(rect) {
   return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
-test('G2-1: klavye 1->shooter, 2->fruit, 3->serpent, 4 (shortcut)->tower secer', () => {
+test('G2-1: klavye 1->shooter, 2->fruit, 3->serpent, 4->tower, 5->brick secer', () => {
   const layout = createMenuLayout(960, 600);
   const chooser = createChooser(layout);
 
@@ -21,6 +21,7 @@ test('G2-1: klavye 1->shooter, 2->fruit, 3->serpent, 4 (shortcut)->tower secer',
   assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'ICE', via: 'key' }), 'fruit');
   assert.equal(chooserHandle(chooser, { type: 'spell', gesture: 'FIRE', via: 'key' }), 'serpent');
   assert.equal(chooserHandle(chooser, { type: 'shortcut', index: 3 }), 'tower');
+  assert.equal(chooserHandle(chooser, { type: 'shortcut', index: 4 }), 'brick');
 });
 
 test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan ogeyi secer', () => {
@@ -33,25 +34,27 @@ test('G2-2: ok tuslari vurgulamayi kaydirir, kenarda durur; Enter vurgulanan oge
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: -1 }), null);
   assert.equal(chooser.focusedIndex, 0);
 
-  // Saga gec -> 1 ('fruit') -> 2 ('serpent') -> 3 ('tower')
+  // Saga gec -> 1 ('fruit') -> 2 ('serpent') -> 3 ('tower') -> 4 ('brick')
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
   assert.equal(chooser.focusedIndex, 1);
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
   assert.equal(chooser.focusedIndex, 2);
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
   assert.equal(chooser.focusedIndex, 3);
+  assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
+  assert.equal(chooser.focusedIndex, 4);
 
   // Sag kenarda durur
   assert.equal(chooserHandle(chooser, { type: 'nav', dir: 1 }), null);
-  assert.equal(chooser.focusedIndex, 3);
+  assert.equal(chooser.focusedIndex, 4);
 
-  // Enter vurgulanani ('tower') secer
-  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'tower');
+  // Enter vurgulanani ('brick') secer
+  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'brick');
 
-  // Sola don + Enter -> 'serpent'
+  // Sola don + Enter -> 'tower'
   chooserHandle(chooser, { type: 'nav', dir: -1 });
-  assert.equal(chooser.focusedIndex, 2);
-  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'serpent');
+  assert.equal(chooser.focusedIndex, 3);
+  assert.equal(chooserHandle(chooser, { type: 'restart' }), 'tower');
 });
 
 test('G2-3: nisangah kartin ustundeyken via:card hareketi (WEB, ICE, FIRE) o karti secer', () => {
@@ -150,7 +153,7 @@ test('oyun bitti secicisinde via:key yok sayilir; nisangah disaridayken kart har
 
 test('createMenuLayout ve createGameOverLayout sinirlar icinde ve ortusmeden olusur', () => {
   const menu = createMenuLayout(960, 600);
-  assert.equal(menu.length, 4);
+  assert.equal(menu.length, 5);
   assert.equal(menu[0].id, 'shooter');
   assert.equal(menu[0].title, 'Web Shooter');
   assert.equal(menu[1].id, 'fruit');
@@ -159,11 +162,21 @@ test('createMenuLayout ve createGameOverLayout sinirlar icinde ve ortusmeden olu
   assert.equal(menu[2].title, 'Neon Serpent');
   assert.equal(menu[3].id, 'tower');
   assert.equal(menu[3].title, 'Neon Tower');
-  assert.ok(menu[0].rect.x >= 0);
-  assert.ok(menu[0].rect.x + menu[0].rect.w < menu[1].rect.x);
-  assert.ok(menu[1].rect.x + menu[1].rect.w < menu[2].rect.x);
-  assert.ok(menu[2].rect.x + menu[2].rect.w < menu[3].rect.x);
-  assert.ok(menu[3].rect.x + menu[3].rect.w <= 960);
+  assert.equal(menu[4].id, 'brick');
+  assert.equal(menu[4].title, 'Neon Brick');
+
+  // Tum kartlar sinirlar icinde ve hicbiri birbiriyle ortusmez
+  for (let i = 0; i < menu.length; i += 1) {
+    const a = menu[i].rect;
+    assert.ok(a.x >= 0 && a.x + a.w <= 960);
+    assert.ok(a.y >= 0 && a.y + a.h <= 600);
+    for (let j = i + 1; j < menu.length; j += 1) {
+      const b = menu[j].rect;
+      const separated =
+        a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+      assert.equal(separated, true, `kart ${i} ve ${j} ortusmemeli`);
+    }
+  }
 
   const over = createGameOverLayout(960, 600);
   assert.equal(over.length, 2);
