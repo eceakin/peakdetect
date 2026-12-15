@@ -632,7 +632,7 @@ function drawGameOverOverlay(ctx, state, { bestScore = 0, isNewBest = false, cho
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = focused ? '#ffffff' : '#b9b0e6';
-      ctx.fillText(item.title, x + w / 2, y + h / 2);
+      ctx.fillText(item.label || item.title || '', x + w / 2, y + h / 2);
     }
   }
 

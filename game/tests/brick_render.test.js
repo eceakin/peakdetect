@@ -135,4 +135,7 @@ test('NBR-4: renderBrickScene save/restore dengelidir ve HUD + oyun bitti metinl
   renderBrickScene(ctxOver, state, fx, { bestScore: 300, isNewBest: true, chooser, aim: { x: 400, y: 300 } });
   assert.equal(ctxOver.getDepth(), 0, 'oyun bitti ciziminde de save/restore dengeli olmali');
   assert.ok(ctxOver.texts.includes('OYUN BİTTİ'));
+  assert.ok(ctxOver.texts.includes('Tekrar (Enter)'), 'Tekrar dugmesi etiketi gorunmeli');
+  assert.ok(ctxOver.texts.includes('Menü (Esc)'), 'Menu dugmesi etiketi gorunmeli');
+  assert.equal(ctxOver.texts.includes('undefined'), false, 'undefined yazilmamali');
 });

@@ -67,9 +67,14 @@ test('NF-2: oyuncu baligi imlece dogru yuzer, yonu doner ve sinirlardan tasmaz',
   assert.ok(state.player.x <= bounds.maxX - state.player.r + 0.1);
   assert.ok(state.player.y >= bounds.minY + state.player.r - 0.1);
 
-  // Sola donus
+  // Sola donus -> 3D donus olcegi (turnScale) aninda degil yumusakca -1'e gecmeli
   updateFrenzy(state, 40, [{ type: 'aim', x: 50, y: 300 }]);
   assert.equal(state.player.facing, -1);
+  assert.ok(state.player.turnScale < 1 && state.player.turnScale > -1, '3D turnScale ara degerden gecmeli');
+  for (let i = 0; i < 15; i += 1) {
+    updateFrenzy(state, 30, [{ type: 'aim', x: 50, y: 300 }]);
+  }
+  assert.equal(state.player.turnScale, -1, 'donus tamamlaninca turnScale -1 olmali');
 });
 
 test('NF-3: kucuk baligi yiyince skor ve buyume artar, esik asilinca buyur ve daha buyuk baliklari yiyebilir', () => {

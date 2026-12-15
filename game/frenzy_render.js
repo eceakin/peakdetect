@@ -1,4 +1,4 @@
-// frenzy_render.js - Neon Frenzy Canvas cizimi, biyoluminisan okyanus, baliklar ve efektler.
+// frenzy_render.js - Neon Frenzy Canvas cizimi: gercekci baliklar, kopekbaliklari ve 3D donus animasyonu.
 // Tum gorseller Canvas sekilleriyle uretilir; dis kutuphane veya resim yoktur.
 
 import {
@@ -73,12 +73,12 @@ function addWithLimit(list, items, maxCount) {
 export function createFrenzyEffects(seed = 1) {
   const rng = makeRenderRng(seed);
   const ambientBubbles = [];
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 28; i += 1) {
     ambientBubbles.push({
       x: rng() * 960,
       y: 70 + rng() * 520,
-      r: 1.5 + rng() * 3.5,
-      vy: 16 + rng() * 34,
+      r: 1.8 + rng() * 3.8,
+      vy: 14 + rng() * 28,
       phase: rng() * TWO_PI,
     });
   }
@@ -98,13 +98,13 @@ export function spawnBurstBubbles(x, y, color, seed, count = BUBBLE_COUNT_EAT) {
   const list = [];
   for (let i = 0; i < count; i += 1) {
     const a = rng() * TWO_PI;
-    const speed = 55 + rng() * 175;
+    const speed = 50 + rng() * 155;
     list.push({
       x,
       y,
       vx: Math.cos(a) * speed,
       vy: Math.sin(a) * speed - 35,
-      radius: 2 + rng() * 3.6,
+      radius: 2 + rng() * 3.8,
       color,
       ageMs: 0,
       lifeMs: BUBBLE_LIFE_MS * (0.65 + rng() * 0.45),
@@ -121,7 +121,7 @@ export function ingestFrenzyEvents(fx, state) {
       addWithLimit(fx.bubbles, spawnBurstBubbles(ev.x, ev.y, ev.color, nextFxSeed(fx), BUBBLE_COUNT_EAT), MAX_BUBBLES);
       addWithLimit(
         fx.rings,
-        [{ x: ev.x, y: ev.y, color: ev.mult > 1 ? '#ffd23f' : ev.color, maxR: 34, ageMs: 0, lifeMs: RING_LIFE_MS }],
+        [{ x: ev.x, y: ev.y, color: ev.mult > 1 ? '#ffd23f' : '#7dd3fc', maxR: 32, ageMs: 0, lifeMs: RING_LIFE_MS }],
         MAX_RINGS,
       );
       const label = ev.mult === 3 ? `+${ev.points} ×3!` : ev.mult === 2 ? `+${ev.points} ×2` : `+${ev.points}`;
@@ -138,12 +138,12 @@ export function ingestFrenzyEvents(fx, state) {
       addWithLimit(fx.bubbles, spawnBurstBubbles(ev.x, ev.y, ev.color, nextFxSeed(fx), 22), MAX_BUBBLES);
       addWithLimit(
         fx.rings,
-        [{ x: ev.x, y: ev.y, color: '#ffd23f', maxR: 110, ageMs: 0, lifeMs: RING_LIFE_MS * 1.4 }],
+        [{ x: ev.x, y: ev.y, color: '#ffd23f', maxR: 112, ageMs: 0, lifeMs: RING_LIFE_MS * 1.4 }],
         MAX_RINGS,
       );
       addWithLimit(
         fx.popups,
-        [{ x: ev.x, y: ev.y - 26, text: `BÜYÜDÜN! · ${ev.name}`, color: '#ffd23f', ageMs: 0, lifeMs: POPUP_LIFE_MS * 1.45 }],
+        [{ x: ev.x, y: ev.y - 28, text: `BÜYÜDÜN! · ${ev.name}`, color: '#ffd23f', ageMs: 0, lifeMs: POPUP_LIFE_MS * 1.45 }],
         MAX_POPUPS,
       );
     }
@@ -200,9 +200,9 @@ export function stepFrenzyEffects(fx, dtMs) {
 
   for (const ab of fx.ambientBubbles) {
     ab.y -= ab.vy * dtS;
-    ab.x += Math.sin(fx.clockMs * 0.002 + ab.phase) * 10 * dtS;
+    ab.x += Math.sin(fx.clockMs * 0.002 + ab.phase) * 9 * dtS;
     if (ab.y < 66) {
-      ab.y = 595;
+      ab.y = 596;
     }
   }
 
@@ -216,7 +216,7 @@ export function stepFrenzyEffects(fx, dtMs) {
     b.x += b.vx * dtS;
     b.y += b.vy * dtS;
     b.vx *= Math.pow(0.25, dtS);
-    b.vy -= 45 * dtS; // hafifce yukari suzulur
+    b.vy -= 42 * dtS;
   }
 
   for (let i = fx.rings.length - 1; i >= 0; i -= 1) {
@@ -306,184 +306,677 @@ function drawOceanBackdrop(ctx, width, height, bounds, fx) {
   ctx.save();
   if (typeof ctx.createLinearGradient === 'function') {
     const grad = ctx.createLinearGradient(0, 0, 0, height);
-    grad.addColorStop(0, '#071b3f');
-    grad.addColorStop(0.45, '#090f32');
-    grad.addColorStop(1, '#050114');
+    grad.addColorStop(0, '#0a3560');
+    grad.addColorStop(0.28, '#082147');
+    grad.addColorStop(0.7, '#061232');
+    grad.addColorStop(1, '#04081c');
     ctx.fillStyle = grad;
   } else {
-    ctx.fillStyle = '#090f32';
+    ctx.fillStyle = '#082147';
   }
   ctx.fillRect(0, 0, width, height);
 
-  // Ustten suzulen neon su isiklari
-  const t = (fx?.clockMs || 0) * 0.0007;
-  ctx.fillStyle = 'rgba(34, 230, 255, 0.045)';
-  for (let i = 0; i < 4; i += 1) {
-    const topX = 140 + i * 230 + Math.sin(t + i * 1.4) * 28;
+  // Su yuzeyinden suzulen hacimsel gunes isiklari
+  const t = (fx?.clockMs || 0) * 0.00055;
+  for (let i = 0; i < 5; i += 1) {
+    const topX = 110 + i * 200 + Math.sin(t + i * 1.3) * 32;
+    if (typeof ctx.createLinearGradient === 'function') {
+      const ray = ctx.createLinearGradient(topX, bounds.minY, topX + 35, height);
+      ray.addColorStop(0, 'rgba(125, 228, 255, 0.10)');
+      ray.addColorStop(0.55, 'rgba(56, 189, 248, 0.04)');
+      ray.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      ctx.fillStyle = ray;
+    } else {
+      ctx.fillStyle = 'rgba(125, 228, 255, 0.05)';
+    }
     ctx.beginPath();
-    ctx.moveTo(topX - 30, bounds.minY);
-    ctx.lineTo(topX + 30, bounds.minY);
-    ctx.lineTo(topX + 95, height);
-    ctx.lineTo(topX - 60, height);
+    ctx.moveTo(topX - 24, bounds.minY);
+    ctx.lineTo(topX + 26, bounds.minY);
+    ctx.lineTo(topX + 108, height);
+    ctx.lineTo(topX - 58, height);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Uzak mercan silueti (alt kenar)
-  ctx.fillStyle = 'rgba(18, 6, 55, 0.72)';
+  // Arka plan resif / kayalik katmani (uzak derinlik)
+  ctx.fillStyle = 'rgba(6, 20, 48, 0.72)';
   ctx.beginPath();
   ctx.moveTo(0, height);
-  ctx.lineTo(0, height - 34);
-  ctx.quadraticCurveTo(110, height - 68, 220, height - 30);
-  ctx.quadraticCurveTo(360, height - 58, 500, height - 26);
-  ctx.quadraticCurveTo(680, height - 74, 820, height - 32);
-  ctx.quadraticCurveTo(900, height - 54, width, height - 28);
+  ctx.lineTo(0, height - 56);
+  ctx.quadraticCurveTo(130, height - 108, 270, height - 52);
+  ctx.quadraticCurveTo(430, height - 92, 580, height - 48);
+  ctx.quadraticCurveTo(750, height - 110, width, height - 46);
   ctx.lineTo(width, height);
   ctx.closePath();
   ctx.fill();
 
-  // Yukselen ortam kabarciklari
+  // On deniz tabani kum + yosun siluetleri
+  ctx.fillStyle = 'rgba(4, 10, 28, 0.9)';
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  ctx.lineTo(0, height - 26);
+  ctx.quadraticCurveTo(180, height - 46, 360, height - 22);
+  ctx.quadraticCurveTo(560, height - 42, 760, height - 20);
+  ctx.quadraticCurveTo(880, height - 34, width, height - 18);
+  ctx.lineTo(width, height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dalgalanan su alti yosunlari
+  ctx.strokeStyle = 'rgba(16, 185, 129, 0.22)';
+  ctx.lineWidth = 3;
+  const kelpSpots = [78, 102, 268, 496, 742, 864, 888];
+  for (let i = 0; i < kelpSpots.length; i += 1) {
+    const kx = kelpSpots[i];
+    const h = 44 + (i % 3) * 18;
+    const sway = Math.sin(t * 2.2 + i * 1.1) * 10;
+    ctx.beginPath();
+    ctx.moveTo(kx, height - 14);
+    ctx.quadraticCurveTo(kx + sway, height - 14 - h * 0.55, kx - sway * 0.5, height - 14 - h);
+    ctx.stroke();
+  }
+
+  // 3D isiltili ortam kabarciklari
   if (fx && Array.isArray(fx.ambientBubbles)) {
-    ctx.strokeStyle = 'rgba(34, 230, 255, 0.22)';
-    ctx.lineWidth = 1;
     for (const ab of fx.ambientBubbles) {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.34)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(ab.x, ab.y, ab.r, 0, TWO_PI);
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.arc(ab.x - ab.r * 0.32, ab.y - ab.r * 0.32, Math.max(0.7, ab.r * 0.28), 0, TWO_PI);
+      ctx.fill();
     }
   }
 
   // Okyanus cercevesi
-  ctx.strokeStyle = 'rgba(34, 230, 255, 0.26)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
   ctx.lineWidth = 1.6;
   ctx.strokeRect(bounds.minX, bounds.minY, bounds.width, bounds.height);
   ctx.restore();
 }
 
+function getFishPalette(kind, isPlayer, tier) {
+  if (isPlayer) {
+    if (tier === 1) {
+      return {
+        bodyStyle: 'clown',
+        top: '#ff5a1f',
+        mid: '#ff8a3d',
+        belly: '#fff1df',
+        fin: '#ff6b2b',
+        finEdge: '#1e1b2e',
+        accent: '#ffffff',
+        eyeIris: '#fde047',
+      };
+    }
+    if (tier === 2) {
+      return {
+        bodyStyle: 'angelfish',
+        top: '#f59e0b',
+        mid: '#fde047',
+        belly: '#fef9c3',
+        fin: '#fb923c',
+        finEdge: '#78350f',
+        accent: '#1f2937',
+        eyeIris: '#38bdf8',
+      };
+    }
+    if (tier === 3) {
+      return {
+        bodyStyle: 'dorado',
+        top: '#0ea5e9',
+        mid: '#2dd4bf',
+        belly: '#fef08a',
+        fin: '#38bdf8',
+        finEdge: '#0369a1',
+        accent: '#fde047',
+        eyeIris: '#fef08a',
+      };
+    }
+    if (tier === 4) {
+      return {
+        bodyStyle: 'shark',
+        sharkVariant: 'reef_player',
+        top: '#0f766e',
+        mid: '#2dd4bf',
+        belly: '#e6fffa',
+        fin: '#115e59',
+        finEdge: '#5eead4',
+        accent: '#042f2e',
+        eyeIris: '#fef08a',
+      };
+    }
+    return {
+      bodyStyle: 'shark',
+      sharkVariant: 'orca',
+      top: '#0f172a',
+      mid: '#1e293b',
+      belly: '#f8fafc',
+      fin: '#0f172a',
+      finEdge: '#38bdf8',
+      accent: '#f8fafc',
+      eyeIris: '#38bdf8',
+    };
+  }
+
+  if (kind === 'sardine') {
+    return {
+      bodyStyle: 'sardine',
+      top: '#1d4ed8',
+      mid: '#7dd3fc',
+      belly: '#f0f9ff',
+      fin: 'rgba(186, 230, 253, 0.72)',
+      finEdge: '#38bdf8',
+      accent: '#bae6fd',
+      eyeIris: '#e0f2fe',
+    };
+  }
+  if (kind === 'angelfish') {
+    return {
+      bodyStyle: 'angelfish',
+      top: '#d97706',
+      mid: '#fbbf24',
+      belly: '#fef3c7',
+      fin: '#f59e0b',
+      finEdge: '#451a03',
+      accent: '#1e1b4b',
+      eyeIris: '#fde68a',
+    };
+  }
+  if (kind === 'reef_shark') {
+    return {
+      bodyStyle: 'shark',
+      sharkVariant: 'reef',
+      top: '#475569',
+      mid: '#7b8fa6',
+      belly: '#e2e8f0',
+      fin: '#475569',
+      finEdge: '#1e293b',
+      accent: '#1e293b',
+      eyeIris: '#cbd5e1',
+    };
+  }
+  if (kind === 'tiger_shark') {
+    return {
+      bodyStyle: 'shark',
+      sharkVariant: 'tiger',
+      top: '#334155',
+      mid: '#64748b',
+      belly: '#dbeafe',
+      fin: '#334155',
+      finEdge: '#0f172a',
+      accent: '#1e293b',
+      eyeIris: '#fbbf24',
+    };
+  }
+  if (kind === 'great_white') {
+    return {
+      bodyStyle: 'shark',
+      sharkVariant: 'great_white',
+      top: '#374151',
+      mid: '#6b7280',
+      belly: '#f8fafc',
+      fin: '#374151',
+      finEdge: '#111827',
+      accent: '#111827',
+      eyeIris: '#f8fafc',
+    };
+  }
+  return {
+    bodyStyle: 'shark',
+    sharkVariant: 'megalodon',
+    top: '#1e293b',
+    mid: '#475569',
+    belly: '#cbd5e1',
+    fin: '#1e293b',
+    finEdge: '#991b1b',
+    accent: '#ef4444',
+    eyeIris: '#ef4444',
+  };
+}
+
+function traceBodyPath(ctx, r, bodyStyle) {
+  ctx.beginPath();
+  if (bodyStyle === 'shark') {
+    // Gercekci hidrodinamik kopekbaligi govdesi (sivri burun, kasli sirt, ince kuyruk sapi)
+    ctx.moveTo(r * 1.42, r * 0.04);
+    ctx.bezierCurveTo(r * 1.15, -r * 0.34, r * 0.42, -r * 0.56, -r * 0.25, -r * 0.44);
+    ctx.bezierCurveTo(-r * 0.72, -r * 0.36, -r * 1.05, -r * 0.16, -r * 1.24, -r * 0.09);
+    ctx.lineTo(-r * 1.24, r * 0.11);
+    ctx.bezierCurveTo(-r * 1.0, r * 0.19, -r * 0.65, r * 0.35, -r * 0.12, r * 0.43);
+    ctx.bezierCurveTo(r * 0.45, r * 0.49, r * 0.96, r * 0.35, r * 1.42, r * 0.04);
+    ctx.closePath();
+  } else if (bodyStyle === 'angelfish') {
+    // Uzun yuksek melek baligi elmas govdesi
+    ctx.moveTo(r * 1.05, 0);
+    ctx.bezierCurveTo(r * 0.68, -r * 0.62, r * 0.06, -r * 0.96, -r * 0.42, -r * 0.74);
+    ctx.bezierCurveTo(-r * 0.75, -r * 0.56, -r * 0.92, -r * 0.22, -r * 0.96, 0);
+    ctx.bezierCurveTo(-r * 0.92, r * 0.22, -r * 0.75, r * 0.56, -r * 0.42, r * 0.74);
+    ctx.bezierCurveTo(r * 0.06, r * 0.96, r * 0.68, r * 0.62, r * 1.05, 0);
+    ctx.closePath();
+  } else if (bodyStyle === 'sardine') {
+    // Ince zarif sardalya / hamsi
+    ctx.moveTo(r * 1.22, 0);
+    ctx.bezierCurveTo(r * 0.75, -r * 0.46, -r * 0.35, -r * 0.46, -r * 1.02, -r * 0.1);
+    ctx.lineTo(-r * 1.02, r * 0.1);
+    ctx.bezierCurveTo(-r * 0.35, r * 0.46, r * 0.75, r * 0.46, r * 1.22, 0);
+    ctx.closePath();
+  } else {
+    // Tropikal mercan / palyaco / dorado govdesi
+    const hScale = bodyStyle === 'dorado' ? 0.62 : 0.72;
+    const lenScale = bodyStyle === 'dorado' ? 1.28 : 1.12;
+    ctx.moveTo(r * lenScale, r * 0.02);
+    ctx.bezierCurveTo(r * 0.8, -r * hScale, -r * 0.2, -r * (hScale * 1.06), -r * 0.98, -r * 0.14);
+    ctx.lineTo(-r * 0.98, r * 0.14);
+    ctx.bezierCurveTo(-r * 0.2, r * (hScale * 1.06), r * 0.8, r * hScale, r * lenScale, r * 0.02);
+    ctx.closePath();
+  }
+}
+
 /**
- * Tek bir neon baligi cizer (oyuncu veya NPC).
- * isPredator = true ise tehlikeli kirmizi vurgu + keskin yuzgec/disler.
+ * Gercekci anatomik balik / kopekbaligi cizer ve turnScale (-1..+1) ile 3D donus uygular.
  */
-function drawFishBody(ctx, { x, y, r, facing, color, swimPhase, isPlayer, isPredator, isChasing, isApex, chomp }) {
-  const wag = Math.sin(swimPhase || 0) * r * 0.26;
+function drawRealisticFish(ctx, opts) {
+  const {
+    x,
+    y,
+    r,
+    facing = 1,
+    turnScale,
+    pitchAngle = 0,
+    swimPhase = 0,
+    kind = 'sardine',
+    tier = 0,
+    isPlayer = false,
+    isPredator = false,
+    isChasing = false,
+    chomp = false,
+  } = opts;
+
+  const palette = getFishPalette(kind, isPlayer, tier);
+  const isShark = palette.bodyStyle === 'shark';
+
+  // 3D donus projeksiyonu: turnScale +1 <-> -1 arasi akici gecerken govde kagit gibi sifirlanmaz
+  const ts = Number.isFinite(turnScale) ? clamp(turnScale, -1, 1) : (facing >= 0 ? 1 : -1);
+  const dir = ts >= 0 ? 1 : -1;
+  const profile = Math.abs(ts);               // 1 = tam yan profil, 0 = bize donuk (on gorunum)
+  const frontness = 1 - profile;              // 0 = yan, 1 = donus ortasi 3D on gorunum
+  const horizScale = dir * (0.34 + 0.66 * profile);
+  const bulgeY = 1 + frontness * 0.12;
+  const effPitch = clamp(pitchAngle, -0.4, 0.4) * profile;
+  const wag = Math.sin(swimPhase) * r * (isShark ? 0.24 : 0.28);
+
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(facing >= 0 ? 1 : -1, 1);
+  ctx.rotate(dir * effPitch);
+  ctx.scale(horizScale, bulgeY);
 
-  if (isPlayer || isChasing) {
-    ctx.shadowColor = isChasing ? '#ff4d6d' : color;
-    ctx.shadowBlur = isChasing ? 18 : 14;
+  // Saldiran kopekbaliginda hafif kirmizi tehlike parlamasi; oyuncuda yumusak vurgu
+  if (isChasing) {
+    ctx.shadowColor = 'rgba(255, 59, 92, 0.85)';
+    ctx.shadowBlur = 18;
+  } else if (isPlayer) {
+    ctx.shadowColor = 'rgba(125, 228, 255, 0.45)';
+    ctx.shadowBlur = 10;
   }
 
-  // Kuyruk yuzgeci
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.82;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.82, 0);
-  ctx.lineTo(-r * 1.55, -r * 0.62 + wag);
-  ctx.lineTo(-r * 1.25, wag * 0.4);
-  ctx.lineTo(-r * 1.55, r * 0.62 + wag);
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Ust sirt yuzgeci (avcilarda daha sivri kopekbaligi yuzgeci)
-  ctx.fillStyle = isPredator ? '#ff4d6d' : color;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.35, -r * 0.62);
-  ctx.lineTo(isPredator ? -r * 0.05 : -r * 0.2, -r * (isApex ? 1.25 : 1.05));
-  ctx.lineTo(r * 0.35, -r * 0.58);
-  ctx.closePath();
-  ctx.fill();
-
-  // Ana govde (oval)
-  ctx.fillStyle = 'rgba(12, 6, 42, 0.88)';
-  ctx.beginPath();
-  if (typeof ctx.ellipse === 'function') {
-    ctx.ellipse(0, 0, r * 1.12, r * 0.72, 0, 0, TWO_PI);
-  } else {
-    ctx.arc(0, 0, r * 0.9, 0, TWO_PI);
-  }
-  ctx.fill();
-
-  // Ic renkli neon katman
-  ctx.fillStyle = color;
-  ctx.globalAlpha = isPlayer ? 0.85 : 0.72;
-  ctx.beginPath();
-  if (typeof ctx.ellipse === 'function') {
-    ctx.ellipse(0, 0, r * 1.02, r * 0.62, 0, 0, TWO_PI);
-  } else {
-    ctx.arc(0, 0, r * 0.8, 0, TWO_PI);
-  }
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Parlak dis kontur
-  ctx.strokeStyle = isChasing ? '#ff4d6d' : isPlayer ? '#ffffff' : color;
-  ctx.lineWidth = isPlayer || isChasing ? 2.2 : 1.5;
-  ctx.beginPath();
-  if (typeof ctx.ellipse === 'function') {
-    ctx.ellipse(0, 0, r * 1.12, r * 0.72, 0, 0, TWO_PI);
-  } else {
-    ctx.arc(0, 0, r * 0.9, 0, TWO_PI);
-  }
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-
-  // Yan cizgi deseni
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.lineWidth = Math.max(1.2, r * 0.08);
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.35, -r * 0.35);
-  ctx.quadraticCurveTo(-r * 0.15, 0, -r * 0.35, r * 0.35);
-  ctx.stroke();
-
-  // Agiz / isirma animasyonu
-  if (isPredator || chomp) {
-    ctx.fillStyle = '#090220';
+  // 1) Uzak taraftaki gogus yuzgeci (3D donuste karsi taraftan gorunur!)
+  if (frontness > 0.14) {
+    ctx.save();
+    ctx.globalAlpha = clamp01((frontness - 0.14) * 1.4) * 0.88;
+    ctx.fillStyle = palette.fin;
     ctx.beginPath();
-    ctx.moveTo(r * 1.08, chomp ? -r * 0.18 : 0);
-    ctx.lineTo(r * 0.62, r * 0.12);
-    ctx.lineTo(r * 1.02, r * 0.32);
+    ctx.moveTo(r * 0.12, r * 0.2);
+    ctx.quadraticCurveTo(r * 0.65, r * 0.56, r * 0.92, r * 0.44);
+    ctx.quadraticCurveTo(r * 0.62, r * 0.18, r * 0.2, r * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 2) Kuyruk yuzgeci (govdenin arkasinda; 3D donuste geriye dogru kavislenir)
+  const tailBaseX = isShark ? -r * 1.18 : -r * 0.92;
+  const tailWag = wag + frontness * r * 0.35;
+  ctx.save();
+  ctx.fillStyle = palette.fin;
+  ctx.beginPath();
+  if (isShark) {
+    // Kopekbaligi ikonik asimetrik hilal kuyrugu (ust lob uzun!)
+    ctx.moveTo(tailBaseX, -r * 0.1);
+    ctx.quadraticCurveTo(tailBaseX - r * 0.32, -r * 0.42, tailBaseX - r * 0.72, -r * 0.92 + tailWag * 0.65);
+    ctx.quadraticCurveTo(tailBaseX - r * 0.44, -r * 0.16, tailBaseX - r * 0.34, tailWag * 0.25);
+    ctx.quadraticCurveTo(tailBaseX - r * 0.42, r * 0.26, tailBaseX - r * 0.56, r * 0.58 + tailWag * 0.65);
+    ctx.quadraticCurveTo(tailBaseX - r * 0.26, r * 0.28, tailBaseX, r * 0.12);
+    ctx.closePath();
+  } else if (palette.bodyStyle === 'sardine' || palette.bodyStyle === 'dorado') {
+    // Catal kuyruk
+    ctx.moveTo(tailBaseX, -r * 0.1);
+    ctx.lineTo(tailBaseX - r * 0.68, -r * 0.56 + tailWag * 0.7);
+    ctx.lineTo(tailBaseX - r * 0.36, tailWag * 0.25);
+    ctx.lineTo(tailBaseX - r * 0.68, r * 0.56 + tailWag * 0.7);
+    ctx.lineTo(tailBaseX, r * 0.1);
+    ctx.closePath();
+  } else {
+    // Yelpaze mercan kuyrugu
+    ctx.moveTo(tailBaseX, -r * 0.12);
+    ctx.quadraticCurveTo(tailBaseX - r * 0.55, -r * 0.58 + tailWag * 0.6, tailBaseX - r * 0.62, tailWag * 0.4);
+    ctx.quadraticCurveTo(tailBaseX - r * 0.55, r * 0.58 + tailWag * 0.6, tailBaseX, r * 0.12);
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.strokeStyle = palette.finEdge;
+  ctx.lineWidth = Math.max(1, r * 0.045);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) Sirt ve alt yuzgecler (govdeden once cizilir ki eklem yeri dogal dursun)
+  ctx.save();
+  ctx.fillStyle = palette.fin;
+  ctx.strokeStyle = palette.finEdge;
+  ctx.lineWidth = Math.max(1, r * 0.04);
+  if (isShark) {
+    // Ana kopekbaligi sirt yuzgeci (geriye egik, sivri)
+    ctx.beginPath();
+    ctx.moveTo(r * 0.24, -r * 0.44);
+    ctx.quadraticCurveTo(-r * 0.02, -r * 1.18, -r * 0.34, -r * 1.12);
+    ctx.quadraticCurveTo(-r * 0.18, -r * 0.64, -r * 0.36, -r * 0.39);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Kucuk ikinci arka sirt yuzgeci
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.64, -r * 0.28);
+    ctx.lineTo(-r * 0.84, -r * 0.52);
+    ctx.lineTo(-r * 0.9, -r * 0.2);
     ctx.closePath();
     ctx.fill();
 
-    // Avci disleri
-    if (isPredator && r >= 22) {
+    // Alt pelvik yuzgec
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.35, r * 0.34);
+    ctx.lineTo(-r * 0.66, r * 0.58);
+    ctx.lineTo(-r * 0.72, r * 0.25);
+    ctx.closePath();
+    ctx.fill();
+  } else if (palette.bodyStyle === 'angelfish') {
+    // Melek baligi uzun suzulen ust & alt yuzgecler
+    ctx.beginPath();
+    ctx.moveTo(r * 0.15, -r * 0.72);
+    ctx.quadraticCurveTo(-r * 0.28, -r * 1.48, -r * 0.94, -r * 1.24);
+    ctx.quadraticCurveTo(-r * 0.56, -r * 0.82, -r * 0.58, -r * 0.56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(r * 0.15, r * 0.72);
+    ctx.quadraticCurveTo(-r * 0.28, r * 1.48, -r * 0.94, r * 1.24);
+    ctx.quadraticCurveTo(-r * 0.56, r * 0.82, -r * 0.58, r * 0.56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Normal ust sirt yuzgeci
+    ctx.beginPath();
+    ctx.moveTo(r * 0.3, -r * 0.55);
+    ctx.quadraticCurveTo(-r * 0.08, -r * 1.05, -r * 0.56, -r * 0.72);
+    ctx.quadraticCurveTo(-r * 0.45, -r * 0.42, -r * 0.52, -r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4) 3D Golgeli Ana Govde
+  ctx.save();
+  traceBodyPath(ctx, r, palette.bodyStyle);
+
+  if (typeof ctx.createLinearGradient === 'function') {
+    const grad = ctx.createLinearGradient(0, -r * 0.75, 0, r * 0.72);
+    grad.addColorStop(0, palette.top);
+    grad.addColorStop(isShark ? 0.56 : 0.52, palette.mid);
+    grad.addColorStop(isShark ? 0.64 : 0.82, palette.belly);
+    grad.addColorStop(1, palette.belly);
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = palette.mid;
+  }
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Govde icindeki desenler & 3D isik yansimasi (govdeye kirpilmis!)
+  ctx.save();
+  ctx.clip();
+
+  // Tur desenleri
+  if (palette.bodyStyle === 'clown') {
+    // Palyaco baligi 3 beyaz + koyu kenarli serit
+    const bars = [0.46, -0.08, -0.58];
+    for (const bx of bars) {
+      ctx.fillStyle = '#1e1b2e';
+      ctx.fillRect(r * bx - r * 0.14, -r, r * 0.28, r * 2);
       ctx.fillStyle = '#ffffff';
+      ctx.fillRect(r * bx - r * 0.1, -r, r * 0.2, r * 2);
+    }
+  } else if (palette.bodyStyle === 'angelfish') {
+    // Melek baligi dikey mercan seritleri
+    ctx.fillStyle = 'rgba(24, 24, 52, 0.72)';
+    ctx.fillRect(r * 0.36, -r, r * 0.16, r * 2);
+    ctx.fillRect(-r * 0.12, -r, r * 0.2, r * 2);
+    ctx.fillRect(-r * 0.58, -r, r * 0.16, r * 2);
+  } else if (palette.bodyStyle === 'sardine') {
+    // Sardalya gumus yan cizgi pariltisi
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.fillRect(-r * 1.1, -r * 0.08, r * 2.3, r * 0.14);
+  } else if (palette.sharkVariant === 'tiger') {
+    // Kaplan kopekbaligi koyu dikey cizgileri
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+    for (let i = 0; i < 6; i += 1) {
+      const sx = r * (0.45 - i * 0.26);
       ctx.beginPath();
-      ctx.moveTo(r * 0.96, 0);
-      ctx.lineTo(r * 0.88, r * 0.16);
-      ctx.lineTo(r * 0.8, r * 0.04);
+      ctx.moveTo(sx, -r * 0.6);
+      ctx.lineTo(sx + r * 0.09, -r * 0.6);
+      ctx.lineTo(sx - r * 0.02, r * 0.1);
       ctx.closePath();
       ctx.fill();
     }
+  } else if (palette.sharkVariant === 'orca') {
+    // Orka ikonik beyaz goz yamasi + gri eyer yamasi
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    if (typeof ctx.ellipse === 'function') {
+      ctx.ellipse(r * 0.58, -r * 0.18, r * 0.22, r * 0.1, -0.15, 0, TWO_PI);
+    } else {
+      ctx.arc(r * 0.58, -r * 0.18, r * 0.14, 0, TWO_PI);
+    }
+    ctx.fill();
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.beginPath();
+    if (typeof ctx.ellipse === 'function') {
+      ctx.ellipse(-r * 0.32, -r * 0.28, r * 0.26, r * 0.16, 0.25, 0, TWO_PI);
+    } else {
+      ctx.arc(-r * 0.32, -r * 0.28, r * 0.18, 0, TWO_PI);
+    }
+    ctx.fill();
+  } else if (palette.sharkVariant === 'megalodon') {
+    // Megalodon savas yara izleri
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+    ctx.lineWidth = Math.max(1.5, r * 0.045);
+    ctx.beginPath();
+    ctx.moveTo(r * 0.15, -r * 0.35);
+    ctx.lineTo(-r * 0.12, r * 0.05);
+    ctx.moveTo(r * 0.02, -r * 0.38);
+    ctx.lineTo(-r * 0.24, r * 0.0);
+    ctx.stroke();
   }
 
-  // Goz
-  const eyeX = r * 0.48;
-  const eyeY = -r * 0.18;
-  const eyeR = Math.max(2.6, r * 0.19);
-  ctx.fillStyle = isChasing ? '#ffd23f' : '#ffffff';
+  // 3D ust isik parlakligi (specular highlight — donus acisina gore kayar)
+  const specX = r * (0.18 + frontness * 0.22);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(specX, -r * 0.24, r * 0.64, r * 0.16, -0.06, 0, TWO_PI);
+  } else {
+    ctx.arc(specX, -r * 0.24, r * 0.24, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // 3D alt karin derinlik golgesi
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.24)';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(-r * 0.05, r * 0.42, r * 0.95, r * 0.18, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(-r * 0.05, r * 0.42, r * 0.22, 0, TWO_PI);
+  }
+  ctx.fill();
+  ctx.restore();
+
+  // Govde ince kenar konturu
+  traceBodyPath(ctx, r, palette.bodyStyle);
+  ctx.strokeStyle = isChasing ? '#ff4d6d' : isPlayer ? 'rgba(255, 255, 255, 0.65)' : 'rgba(15, 23, 42, 0.55)';
+  ctx.lineWidth = isChasing ? 2.2 : 1.3;
+  ctx.stroke();
+  ctx.restore();
+
+  // 5) Solungac yariklari (kopekbaliginda 4-5 gercekci yarik, normal balikta kavisli kapak)
+  ctx.save();
+  if (isShark && palette.sharkVariant !== 'orca') {
+    const slitCount = tier >= 3 ? 5 : 4;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.68)';
+    ctx.lineWidth = Math.max(1.2, r * 0.045);
+    for (let i = 0; i < slitCount; i += 1) {
+      const gx = r * (0.44 - i * 0.095);
+      ctx.beginPath();
+      ctx.moveTo(gx, -r * 0.14);
+      ctx.quadraticCurveTo(gx - r * 0.05, r * 0.04, gx, r * 0.2);
+      ctx.stroke();
+    }
+  } else if (!isShark) {
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.36)';
+    ctx.lineWidth = Math.max(1.1, r * 0.06);
+    ctx.beginPath();
+    ctx.arc(r * 0.36, 0, r * 0.26, Math.PI * 0.65, Math.PI * 1.35);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 6) Agiz & Kopekbaligi Disleri
+  if (isShark || chomp) {
+    ctx.save();
+    const jawOpen = chomp ? 1.35 : isChasing ? 1.25 : 0.85;
+    if (isShark) {
+      // Alt cene kopekbaligi agzi
+      ctx.fillStyle = '#2b0914';
+      ctx.beginPath();
+      ctx.moveTo(r * 1.18, r * 0.14);
+      ctx.quadraticCurveTo(r * 0.86, r * (0.14 + 0.18 * jawOpen), r * 0.56, r * 0.22);
+      ctx.quadraticCurveTo(r * 0.85, r * 0.11, r * 1.18, r * 0.14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Keskin ucgen beyaz kopekbaligi disleri
+      ctx.fillStyle = '#ffffff';
+      const teeth = r >= 30 ? 5 : 3;
+      for (let i = 0; i < teeth; i += 1) {
+        const tx = r * (1.06 - i * 0.11);
+        const tw = r * 0.048;
+        const th = r * 0.1 * jawOpen;
+        ctx.beginPath();
+        ctx.moveTo(tx - tw, r * 0.15);
+        ctx.lineTo(tx + tw, r * 0.15);
+        ctx.lineTo(tx, r * 0.15 + th);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (chomp) {
+      ctx.fillStyle = '#1e1b2e';
+      ctx.beginPath();
+      ctx.moveTo(r * 1.08, -r * 0.1);
+      ctx.lineTo(r * 0.68, r * 0.08);
+      ctx.lineTo(r * 1.04, r * 0.26);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 7) Yakin taraftaki gogus yuzgeci (yuzerken dalgalanir, 3D donuste one acilir)
+  ctx.save();
+  const finFlutter = Math.sin(swimPhase * 1.1 + 0.8) * 0.16;
+  ctx.translate(r * (isShark ? 0.12 : 0.06), r * (isShark ? 0.26 : 0.2));
+  ctx.rotate(finFlutter + frontness * 0.35);
+  ctx.fillStyle = palette.fin;
+  ctx.strokeStyle = palette.finEdge;
+  ctx.lineWidth = Math.max(1, r * 0.04);
+  ctx.beginPath();
+  if (isShark) {
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-r * 0.28, r * 0.56, -r * 0.64, r * 0.64);
+    ctx.quadraticCurveTo(-r * 0.38, r * 0.22, -r * 0.26, -r * 0.04);
+  } else {
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-r * 0.22, r * 0.42, -r * 0.48, r * 0.34);
+    ctx.quadraticCurveTo(-r * 0.26, r * 0.06, -r * 0.14, -r * 0.05);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // 8) 3D Parlak Gozler (3D donuste burun bize dondugunde iki goz birden gorunur!)
+  const eyeX = r * (isShark ? 0.88 : 0.62);
+  const eyeY = -r * (isShark ? 0.1 : 0.15);
+  const eyeR = Math.max(2.6, r * (isShark ? 0.125 : 0.185));
+
+  // Uzak goz (yalnizca 3D donus ortasinda burun ucunun diger yaninda belirir)
+  if (frontness > 0.35) {
+    const farAlpha = clamp01((frontness - 0.35) * 1.8);
+    ctx.save();
+    ctx.globalAlpha = farAlpha;
+    ctx.fillStyle = isChasing ? '#ffd23f' : palette.eyeIris;
+    ctx.beginPath();
+    ctx.arc(eyeX + r * 0.22, eyeY, eyeR * 0.82, 0, TWO_PI);
+    ctx.fill();
+    ctx.fillStyle = isChasing ? '#dc2626' : '#090d1a';
+    ctx.beginPath();
+    ctx.arc(eyeX + r * 0.24, eyeY, eyeR * 0.45, 0, TWO_PI);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Ana yakin goz
+  ctx.save();
+  ctx.fillStyle = isChasing ? '#ffd23f' : palette.eyeIris;
   ctx.beginPath();
   ctx.arc(eyeX, eyeY, eyeR, 0, TWO_PI);
   ctx.fill();
 
-  ctx.fillStyle = isChasing ? '#ff1744' : '#090220';
+  ctx.fillStyle = isChasing ? '#b91c1c' : '#090d1a';
   ctx.beginPath();
-  ctx.arc(eyeX + eyeR * 0.28, eyeY, eyeR * 0.52, 0, TWO_PI);
+  ctx.arc(eyeX + eyeR * 0.22, eyeY, eyeR * 0.56, 0, TWO_PI);
   ctx.fill();
 
-  // Saldiran dusmanda kizgin kas
-  if (isChasing) {
-    ctx.strokeStyle = '#ff4d6d';
-    ctx.lineWidth = 2;
+  // Islak beyaz isik yansimasi (catchlight)
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(eyeX - eyeR * 0.18, eyeY - eyeR * 0.24, Math.max(1, eyeR * 0.28), 0, TWO_PI);
+  ctx.fill();
+
+  // Saldiran dusman avcida keskin kizgin kas
+  if (isChasing || (isPredator && isShark)) {
+    ctx.strokeStyle = isChasing ? '#ff4d6d' : 'rgba(15, 23, 42, 0.78)';
+    ctx.lineWidth = Math.max(1.5, r * 0.06);
     ctx.beginPath();
-    ctx.moveTo(eyeX - eyeR, eyeY - eyeR * 1.1);
-    ctx.lineTo(eyeX + eyeR, eyeY - eyeR * 0.4);
+    ctx.moveTo(eyeX - eyeR * 1.05, eyeY - eyeR * 1.15);
+    ctx.lineTo(eyeX + eyeR * 1.0, eyeY - eyeR * 0.45);
     ctx.stroke();
   }
+  ctx.restore();
 
   ctx.restore();
 }
@@ -505,15 +998,24 @@ function drawBonuses(ctx, bonuses) {
       ctx.fillStyle = '#090220';
       ctx.fillText('+', b.x, b.y + 1);
     } else {
+      // Gercekci sedef inci
       ctx.shadowColor = '#ffd23f';
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = '#fff5cc';
+      ctx.shadowBlur = 10;
+      if (typeof ctx.createRadialGradient === 'function') {
+        const pg = ctx.createRadialGradient(b.x - 3, b.y - 3, 2, b.x, b.y, b.r);
+        pg.addColorStop(0, '#ffffff');
+        pg.addColorStop(0.65, '#fef3c7');
+        pg.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = pg;
+      } else {
+        ctx.fillStyle = '#fff5cc';
+      }
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, TWO_PI);
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#ffd23f';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
   }
@@ -526,8 +1028,8 @@ function drawMines(ctx, mines, clockMs) {
   for (const m of mines) {
     ctx.save();
     ctx.translate(m.x, m.y);
-    ctx.strokeStyle = '#ff4d6d';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2.8;
     for (let i = 0; i < 8; i += 1) {
       const a = (i * Math.PI) / 4;
       ctx.beginPath();
@@ -535,15 +1037,17 @@ function drawMines(ctx, mines, clockMs) {
       ctx.lineTo(Math.cos(a) * m.r * 1.32, Math.sin(a) * m.r * 1.32);
       ctx.stroke();
     }
-    ctx.fillStyle = '#1b072e';
+    ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.arc(0, 0, m.r * 0.85, 0, TWO_PI);
+    ctx.arc(0, 0, m.r * 0.88, 0, TWO_PI);
     ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.fillStyle = `rgba(255, 77, 109, ${pulse.toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(0, 0, m.r * 0.36, 0, TWO_PI);
+    ctx.arc(0, 0, m.r * 0.34, 0, TWO_PI);
     ctx.fill();
     ctx.restore();
   }
@@ -586,7 +1090,7 @@ function drawEffects(ctx, fx) {
     const t = clamp01(r.ageMs / r.lifeMs);
     ctx.globalAlpha = (1 - t) * 0.85;
     ctx.strokeStyle = r.color;
-    ctx.lineWidth = 2.6 * (1 - t) + 0.6;
+    ctx.lineWidth = 2.4 * (1 - t) + 0.6;
     ctx.beginPath();
     ctx.arc(r.x, r.y, 8 + r.maxR * t, 0, TWO_PI);
     ctx.stroke();
@@ -595,7 +1099,6 @@ function drawEffects(ctx, fx) {
   for (const b of fx.bubbles) {
     ctx.globalAlpha = lifeAlpha(b.ageMs, b.lifeMs, 0.75);
     ctx.strokeStyle = b.color;
-    ctx.fillStyle = b.color;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.radius, 0, TWO_PI);
@@ -647,7 +1150,6 @@ function drawHud(ctx, state) {
   drawRoundedRect(ctx, barX, 34, Math.max(6, barW * tierInfo.progress), 8, 4);
   ctx.fill();
 
-  // Frenzy gostergesi
   if (state.frenzyMult > 1) {
     ctx.font = '400 12px Audiowide, sans-serif';
     ctx.fillStyle = '#ffd23f';
@@ -719,7 +1221,7 @@ function drawGameOverOverlay(ctx, state, { bestScore = 0, isNewBest = false, cho
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = focused ? '#ffffff' : '#b9b0e6';
-      ctx.fillText(item.title, x + w / 2, y + h / 2);
+      ctx.fillText(item.label || item.title || '', x + w / 2, y + h / 2);
     }
   }
 
@@ -755,20 +1257,22 @@ export function renderFrenzyScene(ctx, state, fx, options = {}) {
   drawBonuses(ctx, state.bonuses);
   drawMines(ctx, state.mines, clockMs);
 
-  // NPC baliklari ciz
+  // NPC baliklari ciz (sardalya, melek baligi, resif/kaplan/buyuk beyaz kopekbaligi, megalodon)
   for (const fish of state.fishes) {
     const isPredator = fish.tier >= state.player.tier;
-    drawFishBody(ctx, {
+    drawRealisticFish(ctx, {
       x: fish.x,
       y: fish.y,
       r: fish.r,
       facing: fish.facing,
-      color: fish.color,
+      turnScale: fish.turnScale,
+      pitchAngle: fish.pitchAngle,
       swimPhase: fish.swimPhase,
+      kind: fish.kind,
+      tier: fish.tier,
       isPlayer: false,
       isPredator,
       isChasing: isPredator && fish.behavior === 'chase',
-      isApex: fish.tier >= 4,
       chomp: false,
     });
   }
@@ -777,28 +1281,30 @@ export function renderFrenzyScene(ctx, state, fx, options = {}) {
   const p = state.player;
   const blinkVisible = p.invulnMs <= 0 || Math.floor(clockMs / 90) % 2 === 0;
   if (blinkVisible) {
-    drawFishBody(ctx, {
+    drawRealisticFish(ctx, {
       x: p.x,
       y: p.y,
       r: p.r,
       facing: p.facing,
-      color: p.color,
+      turnScale: p.turnScale,
+      pitchAngle: p.pitchAngle,
       swimPhase: p.swimPhase,
+      kind: 'player',
+      tier: p.tier,
       isPlayer: true,
       isPredator: false,
       isChasing: false,
-      isApex: p.tier >= 4,
       chomp: p.chompMs > 0,
     });
   }
 
-  // Kucuk imlec halkasi
+  // Kucuk su alti imlec halkasi
   if (!state.gameOver && options.aim) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(34, 230, 255, 0.55)';
+    ctx.strokeStyle = 'rgba(125, 228, 255, 0.48)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(options.aim.x, options.aim.y, 7, 0, TWO_PI);
+    ctx.arc(options.aim.x, options.aim.y, 6.5, 0, TWO_PI);
     ctx.stroke();
     ctx.restore();
   }

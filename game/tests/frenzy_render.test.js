@@ -137,4 +137,43 @@ test('NFR-4: renderFrenzyScene save/restore dengelidir ve HUD + oyun bitti metin
   renderFrenzyScene(ctxOver, state, fx, { bestScore: 450, isNewBest: true, chooser, aim: { x: 400, y: 300 } });
   assert.equal(ctxOver.getDepth(), 0, 'oyun bitti ciziminde de save/restore dengeli olmali');
   assert.ok(ctxOver.texts.includes('OYUN BİTTİ'));
+  assert.ok(ctxOver.texts.includes('Tekrar (Enter)'), 'Tekrar dugmesi etiketi gorunmeli');
+  assert.ok(ctxOver.texts.includes('Menü (Esc)'), 'Menu dugmesi etiketi gorunmeli');
+  assert.equal(ctxOver.texts.includes('undefined'), false, 'undefined yazilmamali');
+});
+
+test('NFR-5: tum balik/kopekbaligi turleri ve 3D donus orta acilari hatasiz ve save/restore dengeli cizilir', () => {
+  const state = createFrenzyGame(14);
+  const fx = createFrenzyEffects(14);
+  const kinds = ['sardine', 'angelfish', 'reef_shark', 'tiger_shark', 'great_white', 'megalodon'];
+  state.fishes = kinds.map((kind, idx) => ({
+    id: 700 + idx,
+    tier: idx,
+    kind,
+    name: kind,
+    x: 150 + idx * 120,
+    y: 260,
+    vx: 60,
+    vy: -20,
+    baseSpeed: 80,
+    r: 12 + idx * 8,
+    score: 20,
+    growth: 20,
+    color: '#64748b',
+    facing: idx % 2 === 0 ? 1 : -1,
+    turnScale: idx % 2 === 0 ? 0.12 : -0.85,
+    pitchAngle: 0.18,
+    swimPhase: 1.2,
+    behavior: idx >= 2 ? 'chase' : 'cruise',
+  }));
+
+  for (let tier = 1; tier <= 5; tier += 1) {
+    state.player.tier = tier;
+    state.player.turnScale = tier % 2 === 0 ? 0.08 : -0.95;
+    state.player.pitchAngle = -0.15;
+    state.player.chompMs = tier === 3 ? 100 : 0;
+    const ctx = makeTrackingCtx();
+    renderFrenzyScene(ctx, state, fx, { bestScore: 100, aim: { x: 400, y: 300 } });
+    assert.equal(ctx.getDepth(), 0, `tier ${tier} save/restore dengeli olmali`);
+  }
 });

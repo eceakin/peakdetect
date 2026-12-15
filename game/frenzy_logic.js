@@ -14,23 +14,26 @@ export const FRENZY_MAX_LIVES = 5;           // en fazla can (adet)
 export const INVULN_DURATION_MS = 1600;      // hasar sonrasi dokunulmazlik suresi (ms)
 export const GROWTH_INVULN_MS = 900;         // buyume aninda kisa koruma suresi (ms)
 
-export const PLAYER_BASE_SPEED_PX_S = 310;   // normal yuzme en ust hizi (px/s)
-export const PLAYER_FOLLOW_GAIN = 6.2;       // imlece dogru hizlanma katsayisi (1/s)
-export const PLAYER_DEADZONE_PX = 6;         // imlec cok yakinsa titremeyi onle (px)
-export const DASH_DURATION_MS = 280;         // atilma (dash) suresi (ms)
-export const DASH_COOLDOWN_MS = 1350;        // atilma bekleme suresi (ms)
-export const DASH_SPEED_MULT = 1.95;         // atilma hiz carpani
+export const PLAYER_BASE_SPEED_PX_S = 220;   // yumusak su alti yuzme en ust hizi (px/s)
+export const PLAYER_FOLLOW_GAIN = 3.5;       // imlece dogru yumusak hizlanma katsayisi (1/s)
+export const PLAYER_DEADZONE_PX = 8;         // imlec cok yakinsa titremeyi onle (px)
+export const PLAYER_TURN_RATE = 7.4;         // 3D donus gecis hizi (1/s, +1 <-> -1)
+export const NPC_TURN_RATE = 5.6;            // NPC balik 3D donus gecis hizi (1/s)
+export const MAX_PITCH_RAD = 0.34;           // yukari/asagi yuzme egim siniri (~19 deg)
+export const DASH_DURATION_MS = 320;         // atilma (dash) suresi (ms)
+export const DASH_COOLDOWN_MS = 1400;        // atilma bekleme suresi (ms)
+export const DASH_SPEED_MULT = 1.72;         // yumusak atilma hiz carpani
 
 export const EAT_PADDING_PX = 6;             // kucuk balik yeme affedici payi (px)
 export const BITE_SHRINK_PX = 5;             // buyuk balik isirma affedici daraltma payi (px)
 
-export const PREDATOR_DETECT_BASE_PX = 185;  // dusman baligin oyuncuyu fark etme mesafesi (px)
-export const PREDATOR_GIVEUP_PX = 340;       // dusman baligin takibi birakma mesafesi (px)
-export const PREDATOR_CHASE_MS = 1900;       // dusman saldiri/takip suresi (ms)
-export const PREDATOR_COOLDOWN_MS = 2200;    // saldiri sonrasi sakinlesme suresi (ms)
-export const PREDATOR_CHASE_MULT = 1.48;     // saldiri sirasinda hiz carpani
-export const PREY_FLEE_DIST_PX = 90;         // kucuk baligin kacmaya baslama mesafesi (px)
-export const PREY_FLEE_MULT = 1.16;          // kucuk balik kacis hiz carpani
+export const PREDATOR_DETECT_BASE_PX = 180;  // dusman baligin oyuncuyu fark etme mesafesi (px)
+export const PREDATOR_GIVEUP_PX = 330;       // dusman baligin takibi birakma mesafesi (px)
+export const PREDATOR_CHASE_MS = 1850;       // dusman saldiri/takip suresi (ms)
+export const PREDATOR_COOLDOWN_MS = 2300;    // saldiri sonrasi sakinlesme suresi (ms)
+export const PREDATOR_CHASE_MULT = 1.34;     // saldiri sirasinda hiz carpani (kacilabilir)
+export const PREY_FLEE_DIST_PX = 88;         // kucuk baligin kacmaya baslama mesafesi (px)
+export const PREY_FLEE_MULT = 1.14;          // kucuk balik kacis hiz carpani
 
 export const WARNING_DURATION_MS = 950;      // kenardan gelecek buyuk avci uyari suresi (ms)
 export const FISH_SPAWN_INTERVAL_MS = 780;   // yeni balik dogum araligi (ms)
@@ -56,21 +59,21 @@ export const MAX_SUBSTEP_MS = 20;            // fizik alt-adim tavani (ms)
 
 // Oyuncu buyume kademeleri (1..5): her kademede daha buyuk baliklari yiyebilir!
 export const PLAYER_GROWTH_TIERS = Object.freeze([
-  { tier: 1, name: 'YAVRU', minGrowth: 0, radius: 15, color: '#ff5e7e' },
-  { tier: 2, name: 'RESİF', minGrowth: 90, radius: 22, color: '#ff9f1c' },
-  { tier: 3, name: 'ASLAN', minGrowth: 240, radius: 29, color: '#ffd23f' },
-  { tier: 4, name: 'BARAKÜDA', minGrowth: 460, radius: 37, color: '#39ff88' },
-  { tier: 5, name: 'APEX', minGrowth: 760, radius: 46, color: '#22e6ff' },
+  { tier: 1, name: 'PALYAÇO', minGrowth: 0, radius: 15, color: '#ff7a3c' },
+  { tier: 2, name: 'MELEK', minGrowth: 90, radius: 22, color: '#ffd23f' },
+  { tier: 3, name: 'DORADO', minGrowth: 240, radius: 29, color: '#39e5b6' },
+  { tier: 4, name: 'KÖPEKBALIĞI', minGrowth: 460, radius: 37, color: '#4da6ff' },
+  { tier: 5, name: 'ORKA', minGrowth: 760, radius: 46, color: '#22e6ff' },
 ]);
 
 // NPC balik turleri (tier 0..5): npc.tier < player.tier -> yenebilir; >= -> dusman avci!
 export const FISH_SPECIES = Object.freeze([
-  { tier: 0, name: 'Hamsi', radius: 10, score: 10, growth: 14, speed: 92, color: '#22e6ff' },
-  { tier: 1, name: 'Melek', radius: 16, score: 22, growth: 22, speed: 112, color: '#39ff88' },
-  { tier: 2, name: 'Aslan', radius: 23, score: 38, growth: 32, speed: 128, color: '#ff9f1c' },
-  { tier: 3, name: 'Baraküda', radius: 31, score: 62, growth: 45, speed: 146, color: '#ff2bd6' },
-  { tier: 4, name: 'Köpekbalığı', radius: 40, score: 105, growth: 62, speed: 162, color: '#ff4d6d' },
-  { tier: 5, name: 'Mega Avcı', radius: 52, score: 180, growth: 80, speed: 174, color: '#ff1744' },
+  { tier: 0, kind: 'sardine', name: 'Sardalya', radius: 10, score: 10, growth: 14, speed: 70, color: '#7dd3fc' },
+  { tier: 1, kind: 'angelfish', name: 'Melek Balığı', radius: 16, score: 22, growth: 22, speed: 84, color: '#fbbf24' },
+  { tier: 2, kind: 'reef_shark', name: 'Resif Köpekbalığı', radius: 25, score: 40, growth: 34, speed: 98, color: '#64748b' },
+  { tier: 3, kind: 'tiger_shark', name: 'Kaplan Köpekbalığı', radius: 33, score: 65, growth: 46, speed: 112, color: '#475569' },
+  { tier: 4, kind: 'great_white', name: 'Büyük Beyaz', radius: 42, score: 110, growth: 64, speed: 124, color: '#52657a' },
+  { tier: 5, kind: 'megalodon', name: 'Megalodon', radius: 54, score: 190, growth: 82, speed: 134, color: '#3b4252' },
 ]);
 
 function nextRandom(state) {
@@ -152,6 +155,7 @@ function createFishFromSpec(state, spec, side, y) {
   const fish = {
     id: state.nextEntityId,
     tier: spec.tier,
+    kind: spec.kind,
     name: spec.name,
     x,
     y: clampedY,
@@ -163,9 +167,11 @@ function createFishFromSpec(state, spec, side, y) {
     growth: spec.growth,
     color: spec.color,
     facing: dir,
+    turnScale: dir,
+    pitchAngle: 0,
     swimPhase: nextRandom(state) * Math.PI * 2,
-    wobbleAmp: 12 + nextRandom(state) * 18,
-    wobbleFreq: 1.6 + nextRandom(state) * 1.4,
+    wobbleAmp: 10 + nextRandom(state) * 14,
+    wobbleFreq: 1.4 + nextRandom(state) * 1.2,
     behavior: 'cruise', // 'cruise' | 'chase' | 'cooldown' | 'flee'
     chaseTimerMs: 0,
     chaseCooldownMs: 0,
@@ -226,25 +232,24 @@ function spawnWaveFish(state, forcePrey = false) {
 
 function spawnInitialSchool(state) {
   const bounds = getOceanBounds(state.width, state.height);
-  // Baslangicta 7 kucuk balik (hemen yenilebilir) + 2 orta avci ekranda hazir olsun
+  // Baslangicta 7 sardalya + 1 melek baligi + 1 resif kopekbaligi ekranda olsun
   for (let i = 0; i < 7; i += 1) {
     const spec = FISH_SPECIES[0];
     const side = i % 2 === 0 ? 'left' : 'right';
     const y = bounds.minY + 35 + nextRandom(state) * (bounds.height - 70);
     const fish = createFishFromSpec(state, spec, side, y);
-    // Oyuncu merkezden uzak bir X'te baslat
     const leftSide = nextRandom(state) < 0.5;
     fish.x = leftSide
       ? bounds.minX + 40 + nextRandom(state) * (bounds.width * 0.3)
       : bounds.maxX - 40 - nextRandom(state) * (bounds.width * 0.3);
     state.fishes.push(fish);
   }
-  for (let i = 0; i < 2; i += 1) {
-    const spec = FISH_SPECIES[1];
-    const side = i === 0 ? 'left' : 'right';
-    const y = bounds.minY + 60 + nextRandom(state) * (bounds.height - 120);
-    state.fishes.push(createFishFromSpec(state, spec, side, y));
-  }
+  state.fishes.push(
+    createFishFromSpec(state, FISH_SPECIES[1], 'left', bounds.minY + 90 + nextRandom(state) * 140),
+  );
+  state.fishes.push(
+    createFishFromSpec(state, FISH_SPECIES[2], 'right', bounds.maxY - 120 - nextRandom(state) * 110),
+  );
 }
 
 function spawnBonusItem(state) {
@@ -314,6 +319,8 @@ function resetState(state, seed) {
     tierName: tierInfo.name,
     color: tierInfo.color,
     facing: 1,
+    turnScale: 1,
+    pitchAngle: 0,
     swimPhase: 0,
     invulnMs: 900,
     dashMs: 0,
@@ -431,31 +438,41 @@ function stepOcean(state, stepMs) {
     }
   }
 
-  // Oyuncu baligini imlece dogru yumusakca yuzdur
+  // Oyuncu baligini imlece dogru yumusak su alti ivmesiyle yuzdur
   const dxAim = state.aim.x - p.x;
   const dyAim = state.aim.y - p.y;
   const distAim = Math.hypot(dxAim, dyAim);
   const maxSpeed = PLAYER_BASE_SPEED_PX_S * (p.dashMs > 0 ? DASH_SPEED_MULT : 1);
 
   if (distAim > PLAYER_DEADZONE_PX) {
-    const desiredSpeed = Math.min(maxSpeed, distAim * PLAYER_FOLLOW_GAIN * (p.dashMs > 0 ? 1.5 : 1));
+    const desiredSpeed = Math.min(maxSpeed, distAim * PLAYER_FOLLOW_GAIN * (p.dashMs > 0 ? 1.45 : 1));
     const targetVx = (dxAim / distAim) * desiredSpeed;
     const targetVy = (dyAim / distAim) * desiredSpeed;
-    const accel = 1 - Math.exp(-(p.dashMs > 0 ? 18 : 11) * dtS);
+    const accel = 1 - Math.exp(-(p.dashMs > 0 ? 11.5 : 5.6) * dtS);
     p.vx += (targetVx - p.vx) * accel;
     p.vy += (targetVy - p.vy) * accel;
-    if (Math.abs(dxAim) > 4) {
+    if (Math.abs(dxAim) > 14) {
       p.facing = dxAim >= 0 ? 1 : -1;
     }
   } else {
-    const damp = Math.exp(-8 * dtS);
+    const damp = Math.exp(-4.2 * dtS);
     p.vx *= damp;
     p.vy *= damp;
   }
 
+  // 3D donus (turnScale: +1 <-> -1 arasi akici gecis) ve dikey egim (pitchAngle)
+  const turnStep = PLAYER_TURN_RATE * dtS;
+  if (p.turnScale < p.facing) {
+    p.turnScale = Math.min(p.facing, p.turnScale + turnStep);
+  } else if (p.turnScale > p.facing) {
+    p.turnScale = Math.max(p.facing, p.turnScale - turnStep);
+  }
+  const targetPitch = clamp((p.vy / Math.max(1, PLAYER_BASE_SPEED_PX_S)) * MAX_PITCH_RAD, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+  p.pitchAngle += (targetPitch - p.pitchAngle) * (1 - Math.exp(-7 * dtS));
+
   p.x = clamp(p.x + p.vx * dtS, bounds.minX + p.r, bounds.maxX - p.r);
   p.y = clamp(p.y + p.vy * dtS, bounds.minY + p.r, bounds.maxY - p.r);
-  p.swimPhase += dtS * (4.8 + Math.hypot(p.vx, p.vy) * 0.025);
+  p.swimPhase += dtS * (4.0 + Math.hypot(p.vx, p.vy) * 0.022);
 
   // Kenar uyarilari -> sure bitince buyuk avci girer
   for (let i = state.warnings.length - 1; i >= 0; i -= 1) {
@@ -514,10 +531,10 @@ function stepOcean(state, stepMs) {
           const chaseSpeed = fish.baseSpeed * PREDATOR_CHASE_MULT;
           const tx = (dx / dist) * chaseSpeed;
           const ty = (dy / dist) * chaseSpeed;
-          const turn = 1 - Math.exp(-5.4 * dtS);
+          const turn = 1 - Math.exp(-3.4 * dtS);
           fish.vx += (tx - fish.vx) * turn;
           fish.vy += (ty - fish.vy) * turn;
-          if (Math.abs(fish.vx) > 8) {
+          if (Math.abs(fish.vx) > 14) {
             fish.facing = fish.vx >= 0 ? 1 : -1;
           }
         }
@@ -566,6 +583,20 @@ function stepOcean(state, stepMs) {
 
     fish.x += fish.vx * dtS;
     fish.y = clamp(fish.y + fish.vy * dtS, bounds.minY + fish.r + 4, bounds.maxY - fish.r - 4);
+
+    // NPC balik 3D donus ve dikey egim yumusatmasi
+    const npcTurnStep = NPC_TURN_RATE * dtS;
+    if (fish.turnScale < fish.facing) {
+      fish.turnScale = Math.min(fish.facing, fish.turnScale + npcTurnStep);
+    } else if (fish.turnScale > fish.facing) {
+      fish.turnScale = Math.max(fish.facing, fish.turnScale - npcTurnStep);
+    }
+    const npcTargetPitch = clamp(
+      (fish.vy / Math.max(40, fish.baseSpeed * 1.4)) * MAX_PITCH_RAD,
+      -MAX_PITCH_RAD,
+      MAX_PITCH_RAD,
+    );
+    fish.pitchAngle += (npcTargetPitch - fish.pitchAngle) * (1 - Math.exp(-6 * dtS));
 
     // Ekrandan cok uzaklastiysa sil
     if (fish.x < -fish.r - 90 || fish.x > state.width + fish.r + 90) {
