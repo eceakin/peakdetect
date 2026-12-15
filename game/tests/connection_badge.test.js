@@ -197,6 +197,8 @@ test('menu_scene: ipucu satiri HTML ui.setHint ile verilir, canvas icine tekrar 
     false,
     'MENU_HINT canvas icine fillText ile tekrar yazilmamali',
   );
+  assert.ok(texts.includes('MENÜ'));
+  assert.equal(texts.includes('BİLEĞİNLE OYNA'), false, 'alt baslik kaldirilmis olmali');
   assert.ok(texts.includes('PEAKDETECT'));
   assert.ok(texts.includes('WEB SHOOTER'));
   assert.ok(texts.includes('PEAK SLICE'));

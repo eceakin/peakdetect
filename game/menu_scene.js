@@ -648,7 +648,7 @@ export function createMenuScene() {
     ctx.textBaseline = 'alphabetic';
     ctx.font = '400 11px Audiowide, sans-serif';
     ctx.fillStyle = '#ff2bd6';
-    ctx.fillText('PEAKDETECT · NEON ARCADE · MENÜ', 22, 26);
+    ctx.fillText('MENÜ', 22, 26);
 
     // Ana baslik (pembe parlamali Audiowide)
     ctx.textAlign = 'center';
@@ -656,16 +656,9 @@ export function createMenuScene() {
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#ff2bd6';
     ctx.shadowBlur = 26;
-    ctx.fillText('PEAKDETECT', width / 2, 92);
+    ctx.fillText('PEAKDETECT', width / 2, 102);
     ctx.shadowBlur = 10;
-    ctx.fillText('PEAKDETECT', width / 2, 92);
-
-    // Alt baslik (camgobegi parlamali Audiowide)
-    ctx.font = '400 13px Audiowide, sans-serif';
-    ctx.fillStyle = '#22e6ff';
-    ctx.shadowColor = '#22e6ff';
-    ctx.shadowBlur = 10;
-    drawSpacedText(ctx, 'BİLEĞİNLE OYNA', width / 2, 122, 6);
+    ctx.fillText('PEAKDETECT', width / 2, 102);
     ctx.restore();
 
     // Oyun kartlari
