@@ -160,15 +160,15 @@ test('createMenuLayout ve createGameOverLayout sinirlar icinde ve ortusmeden olu
   assert.equal(menu[0].id, 'shooter');
   assert.equal(menu[0].title, 'Web Shooter');
   assert.equal(menu[1].id, 'fruit');
-  assert.equal(menu[1].title, 'Peak Slice');
+  assert.equal(menu[1].title, 'Meyve Kılıcı');
   assert.equal(menu[2].id, 'serpent');
-  assert.equal(menu[2].title, 'Neon Serpent');
+  assert.equal(menu[2].title, 'Işık Yılanı');
   assert.equal(menu[3].id, 'tower');
-  assert.equal(menu[3].title, 'Neon Tower');
+  assert.equal(menu[3].title, 'Kule Tırmanışı');
   assert.equal(menu[4].id, 'brick');
-  assert.equal(menu[4].title, 'Neon Brick');
+  assert.equal(menu[4].title, 'Tuğla Fırtınası');
   assert.equal(menu[5].id, 'frenzy');
-  assert.equal(menu[5].title, 'Neon Frenzy');
+  assert.equal(menu[5].title, 'Büyük Lokma');
 
   // Tum kartlar sinirlar icinde ve hicbiri birbiriyle ortusmez
   for (let i = 0; i < menu.length; i += 1) {

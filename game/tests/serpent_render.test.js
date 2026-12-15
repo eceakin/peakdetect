@@ -9,14 +9,22 @@ import {
   MAX_SPARKS,
   POPUP_LIFE_MS,
   RING_LIFE_MS,
+  SERPENT_SKINS,
   SHAKE_DURATION_MS,
+  SKIN_STORAGE_KEY,
   SPARK_LIFE_MS,
   WALL_FLASH_DURATION_MS,
   createSerpentEffects,
+  createSerpentGameOverLayout,
+  createSerpentShopLayout,
+  getSerpentSkin,
   ingestSerpentEvents,
   loadBestScore,
+  loadSelectedSkinId,
   renderSerpentScene,
+  renderSerpentShopScene,
   saveBestScore,
+  saveSelectedSkinId,
   spawnSparks,
   stepSerpentEffects,
 } from '../serpent_render.js';
@@ -146,7 +154,7 @@ test('NSR-4: renderSerpentScene save/restore dengelidir ve HUD + oyun bitti meti
 
   renderSerpentScene(ctx, state, fx, { bestScore: 150 });
   assert.equal(ctx.depth, 0, 'save/restore dengeli olmali');
-  assert.ok(ctx.texts.includes('NEON SERPENT'));
+  assert.ok(ctx.texts.includes('IŞIK YILANI'));
 
   state.gameOver = true;
   const chooser = createChooser(createGameOverLayout(state.width, state.height), {
@@ -157,4 +165,59 @@ test('NSR-4: renderSerpentScene save/restore dengelidir ve HUD + oyun bitti meti
   assert.equal(ctxOver.depth, 0, 'gameOver ciziminde save/restore dengeli olmali');
   assert.ok(ctxOver.texts.includes('OYUN BİTTİ'));
   assert.ok(ctxOver.texts.includes('Yeni rekor!'));
+});
+
+test('NSR-5: Solucan Magazasi 8 ucretsiz kostum, localStorage saklama ve dengeli cizim sunar', () => {
+  assert.equal(SERPENT_SKINS.length, 8);
+  const map = new Map();
+  const mockStorage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, v),
+  };
+
+  assert.equal(loadSelectedSkinId(mockStorage), SERPENT_SKINS[0].id);
+  assert.equal(saveSelectedSkinId('samanyolu', mockStorage), true);
+  assert.equal(map.get(SKIN_STORAGE_KEY), 'samanyolu');
+  assert.equal(loadSelectedSkinId(mockStorage), 'samanyolu');
+  assert.equal(getSerpentSkin('bilinmeyen').id, SERPENT_SKINS[0].id);
+
+  // 8 kart + 1 OYNA dugmesi sinirlar icinde ve ortusmeden olusur
+  const layout = createSerpentShopLayout(960, 600);
+  assert.equal(layout.length, 9);
+  for (let i = 0; i < layout.length; i += 1) {
+    const a = layout[i].rect;
+    assert.ok(a.x >= 0 && a.x + a.w <= 960);
+    assert.ok(a.y >= 0 && a.y + a.h <= 600);
+    for (let j = i + 1; j < layout.length; j += 1) {
+      const b = layout[j].rect;
+      const separated = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+      assert.equal(separated, true);
+    }
+  }
+
+  const chooser = createChooser(layout, { allowKeyShortcuts: false });
+  const ctxShop = makeTrackingCtx();
+  renderSerpentShopScene(ctxShop, {
+    width: 960,
+    height: 600,
+    chooser,
+    selectedSkinId: 'samanyolu',
+    bestScore: 250,
+    clockMs: 500,
+    aim: { x: 480, y: 300 },
+  });
+  assert.equal(ctxShop.depth, 0, 'magaza ciziminde save/restore dengeli olmali');
+  assert.ok(ctxShop.texts.includes('SOLUCAN MAĞAZASI'));
+  assert.ok(ctxShop.texts.includes('Samanyolu'));
+  assert.ok(ctxShop.texts.includes('SEÇİLİ ✓'));
+  assert.ok(ctxShop.texts.includes('ÜCRETSİZ'));
+
+  // 8 kostumun tamami oyun icinde dengeli cizilir
+  const state = createSerpentGame(12);
+  const fx = createSerpentEffects(12);
+  for (const skin of SERPENT_SKINS) {
+    const ctx = makeTrackingCtx();
+    renderSerpentScene(ctx, state, fx, { skin, chooser: createChooser(createSerpentGameOverLayout(960, 600)) });
+    assert.equal(ctx.depth, 0, `${skin.id} kostumu dengeli cizilmeli`);
+  }
 });

@@ -62,7 +62,7 @@ export function createFruitScene() {
     resetGameOverChooser();
 
     shared.ui.setHint(FRUIT_HINT);
-    shared.ui.setLastEvent('Peak Slice başladı');
+    shared.ui.setLastEvent('Meyve Kılıcı başladı');
     if (typeof shared.setAimMode === 'function') {
       shared.setAimMode('FREE');
     }
@@ -85,7 +85,7 @@ export function createFruitScene() {
     isNewBest = false;
     wasGameOver = false;
     resetGameOverChooser();
-    shared.ui.setLastEvent('Peak Slice yeniden başlatıldı');
+    shared.ui.setLastEvent('Meyve Kılıcı yeniden başlatıldı');
   }
 
   function onEvent(ev) {

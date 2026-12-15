@@ -62,7 +62,7 @@ export function createFrenzyScene() {
     resetGameOverChooser();
 
     shared.ui.setHint(FRENZY_HINT);
-    shared.ui.setLastEvent('Neon Frenzy başladı');
+    shared.ui.setLastEvent('Büyük Lokma başladı');
     if (typeof shared.setAimMode === 'function') {
       shared.setAimMode('FREE');
     }
@@ -85,7 +85,7 @@ export function createFrenzyScene() {
     isNewBest = false;
     wasGameOver = false;
     resetGameOverChooser();
-    shared.ui.setLastEvent('Neon Frenzy yeniden başlatıldı');
+    shared.ui.setLastEvent('Büyük Lokma yeniden başlatıldı');
   }
 
   function onEvent(ev) {

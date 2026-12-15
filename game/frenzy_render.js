@@ -1158,7 +1158,7 @@ function drawHud(ctx, state) {
   } else {
     ctx.font = '600 12px Rajdhani, sans-serif';
     ctx.fillStyle = '#b9b0e6';
-    ctx.fillText('NEON FRENZY', width / 2, 56);
+    ctx.fillText('BÜYÜK LOKMA', width / 2, 56);
   }
 
   // Sag ust: Skor (baglanti rozetinden sola kaydirilmis)

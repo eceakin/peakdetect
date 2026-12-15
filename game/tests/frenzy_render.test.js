@@ -129,7 +129,7 @@ test('NFR-4: renderFrenzyScene save/restore dengelidir ve HUD + oyun bitti metin
   renderFrenzyScene(ctx, state, fx, { bestScore: 450, isNewBest: false, aim: { x: 600, y: 250 } });
   assert.equal(ctx.getDepth(), 0, 'save/restore dengeli olmali');
   assert.ok(ctx.texts.some((t) => t.includes('BOY 1/5')));
-  assert.ok(ctx.texts.includes('NEON FRENZY'));
+  assert.ok(ctx.texts.includes('BÜYÜK LOKMA'));
 
   state.gameOver = true;
   const chooser = createChooser(createGameOverLayout(960, 600), { allowKeyShortcuts: false });

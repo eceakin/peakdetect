@@ -541,7 +541,7 @@ function drawHud(ctx, state) {
 
   ctx.font = '600 12px Rajdhani, sans-serif';
   ctx.fillStyle = '#b9b0e6';
-  ctx.fillText('NEON BRICK', width / 2, 46);
+  ctx.fillText('TUĞLA FIRTINASI', width / 2, 46);
 
   // Aktif buff cubuklari (sol ust altina)
   let buffX = 24;

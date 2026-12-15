@@ -7,6 +7,103 @@ import {
 } from './serpent_logic.js';
 
 export const BEST_SCORE_KEY = 'peakdetect.neonserpent.best'; // localStorage anahtari
+export const SKIN_STORAGE_KEY = 'peakdetect.neonserpent.skin'; // secili kostum anahtari
+
+// 8 ozgun, anlamli ve tamami ucretsiz solucan renk kombinasyonu
+export const SERPENT_SKINS = Object.freeze([
+  {
+    id: 'aurora',
+    name: 'Kuzey Işıkları',
+    meaning: 'Kutup gökyüzünün dansı',
+    accent: '#22e6ff',
+    headColor: '#22e6ff',
+    headCore: '#e8fdff',
+    eyeColor: '#ffd23f',
+    pattern: 'aurora',
+    stops: [[34, 230, 255], [57, 255, 136], [168, 85, 247]],
+  },
+  {
+    id: 'anadolu',
+    name: 'Anadolu Ateşi',
+    meaning: 'Volkanik kor ve yaşam enerjisi',
+    accent: '#ff7b00',
+    headColor: '#ff3b30',
+    headCore: '#fff3c4',
+    eyeColor: '#ffffff',
+    pattern: 'ember',
+    stops: [[255, 42, 85], [255, 123, 0], [255, 210, 63]],
+  },
+  {
+    id: 'ege',
+    name: 'Ege Derinliği',
+    meaning: 'Turkuaz koylar ve deniz köpüğü',
+    accent: '#06b6d4',
+    headColor: '#38bdf8',
+    headCore: '#f0f9ff',
+    eyeColor: '#fde047',
+    pattern: 'ocean',
+    stops: [[29, 78, 216], [6, 182, 212], [165, 243, 252]],
+  },
+  {
+    id: 'orkide',
+    name: 'Gece Orkidesi',
+    meaning: 'Ay ışığında açan gizem',
+    accent: '#ff2bd6',
+    headColor: '#ff2bd6',
+    headCore: '#fde8ff',
+    eyeColor: '#22e6ff',
+    pattern: 'banded',
+    stops: [[255, 43, 214], [124, 58, 237], [240, 171, 252]],
+  },
+  {
+    id: 'anka',
+    name: 'Zümrüt Anka',
+    meaning: 'Ormanın ruhu ve yeniden doğuş',
+    accent: '#39ff88',
+    headColor: '#10b981',
+    headCore: '#ecfdf5',
+    eyeColor: '#ffd23f',
+    pattern: 'aurora',
+    stops: [[16, 185, 129], [132, 204, 22], [253, 224, 71]],
+  },
+  {
+    id: 'prizma',
+    name: 'Gökkuşağı Prizması',
+    meaning: 'Işığın 7 rengi ve sonsuzluk',
+    accent: '#ffd23f',
+    headColor: '#ff5e7e',
+    headCore: '#ffffff',
+    eyeColor: '#090220',
+    pattern: 'prism',
+    stops: [[255, 77, 109], [255, 159, 28], [255, 210, 63], [57, 255, 136], [34, 230, 255], [168, 85, 247]],
+  },
+  {
+    id: 'samanyolu',
+    name: 'Samanyolu',
+    meaning: 'Yıldız tozu ve galaksi çekirdeği',
+    accent: '#a78bfa',
+    headColor: '#6366f1',
+    headCore: '#fef9c3',
+    eyeColor: '#fde68a',
+    pattern: 'starry',
+    stops: [[49, 46, 129], [129, 140, 248], [253, 230, 138]],
+  },
+  {
+    id: 'bogaz',
+    name: 'Boğaz Gün Batımı',
+    meaning: 'İstanbul kızıllığı ve altın ufuk',
+    accent: '#fb7185',
+    headColor: '#fb7185',
+    headCore: '#fff1f2',
+    eyeColor: '#fef08a',
+    pattern: 'ember',
+    stops: [[251, 113, 133], [249, 115, 22], [250, 204, 21], [147, 51, 234]],
+  },
+]);
+
+export function getSerpentSkin(skinId) {
+  return SERPENT_SKINS.find((s) => s.id === skinId) || SERPENT_SKINS[0];
+}
 
 export const SPARK_LIFE_MS = 520;           // kure/hasar kivilcim omru (ms)
 export const RING_LIFE_MS = 460;            // genisleyen sok halkasi omru (ms)
@@ -277,6 +374,120 @@ export function saveBestScore(score, storage) {
   }
 }
 
+export function loadSelectedSkinId(storage) {
+  try {
+    const st = resolveStorage(storage);
+    if (!st || typeof st.getItem !== 'function') return SERPENT_SKINS[0].id;
+    const raw = st.getItem(SKIN_STORAGE_KEY);
+    return getSerpentSkin(raw).id;
+  } catch {
+    return SERPENT_SKINS[0].id;
+  }
+}
+
+export function saveSelectedSkinId(skinId, storage) {
+  try {
+    const st = resolveStorage(storage);
+    if (!st || typeof st.setItem !== 'function') return false;
+    const valid = getSerpentSkin(skinId).id;
+    st.setItem(SKIN_STORAGE_KEY, valid);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Verilen kostum icin segment rengini (rgb) hesaplar.
+ */
+export function sampleSkinColor(skin, t, index = 0, clockMs = 0) {
+  const s = skin || SERPENT_SKINS[0];
+  const stops = s.stops;
+  let pos = clamp01(t);
+
+  if (s.pattern === 'prism') {
+    pos = (t + (clockMs * 0.00035)) % 1;
+  } else if (s.pattern === 'banded') {
+    pos = index % 4 < 2 ? clamp01(t * 0.55) : clamp01(0.45 + t * 0.55);
+  } else if (s.pattern === 'aurora') {
+    pos = clamp01(t + Math.sin(clockMs * 0.002 + index * 0.35) * 0.08);
+  }
+
+  const scaled = pos * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
+  const frac = scaled - idx;
+  const c0 = stops[idx];
+  const c1 = stops[idx + 1];
+  const r = Math.round(c0[0] + (c1[0] - c0[0]) * frac);
+  const g = Math.round(c0[1] + (c1[1] - c0[1]) * frac);
+  const b = Math.round(c0[2] + (c1[2] - c0[2]) * frac);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * Renk Magazasi yerlesimi: 8 kostum karti (2x4) + altta OYNA dugmesi.
+ */
+export function createSerpentShopLayout(width = 960, height = 600) {
+  const cols = 4;
+  const cardW = 214;
+  const cardH = 152;
+  const gapX = 14;
+  const gapY = 14;
+  const totalW = cols * cardW + (cols - 1) * gapX;
+  const startX = Math.round((width - totalW) / 2);
+  const startY = 116;
+
+  const items = SERPENT_SKINS.map((skin, idx) => {
+    const row = Math.floor(idx / cols);
+    const col = idx % cols;
+    return {
+      id: `skin:${skin.id}`,
+      skinId: skin.id,
+      skin,
+      label: skin.name,
+      rect: {
+        x: startX + col * (cardW + gapX),
+        y: startY + row * (cardH + gapY),
+        w: cardW,
+        h: cardH,
+      },
+    };
+  });
+
+  const playW = 248;
+  const playH = 48;
+  items.push({
+    id: 'play',
+    label: 'OYNA (Enter)',
+    rect: {
+      x: Math.round((width - playW) / 2),
+      y: Math.min(height - 76, startY + cardH * 2 + gapY + 26),
+      w: playW,
+      h: playH,
+    },
+  });
+
+  return items;
+}
+
+/**
+ * Oyun bitti ekrani icin 3 dugme: Tekrar, Magaza, Menu.
+ */
+export function createSerpentGameOverLayout(width = 960, height = 600) {
+  const btnW = 196;
+  const btnH = 50;
+  const gap = 18;
+  const totalW = btnW * 3 + gap * 2;
+  const startX = Math.round((width - totalW) / 2);
+  const y = Math.round(height / 2 + 76);
+
+  return [
+    { id: 'restart', label: 'Tekrar (Enter)', rect: { x: startX, y, w: btnW, h: btnH } },
+    { id: 'shop', label: 'Renk Mağazası', rect: { x: startX + btnW + gap, y, w: btnW, h: btnH } },
+    { id: 'menu', label: 'Menü (Esc)', rect: { x: startX + (btnW + gap) * 2, y, w: btnW, h: btnH } },
+  ];
+}
+
 // --- Cizim yardimcilari ---
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -471,9 +682,10 @@ function drawHazards(ctx, hazards, clockMs) {
   }
 }
 
-function drawSerpent(ctx, state, clockMs) {
+function drawSerpent(ctx, state, clockMs, skin) {
   const segs = state.segments;
   if (!segs || segs.length === 0) return;
+  const activeSkin = skin || SERPENT_SKINS[0];
 
   // Dokunulmazlik yanip sonmesi
   const blinking = state.invulnMs > 0 && Math.floor(clockMs / 80) % 2 === 0;
@@ -486,7 +698,8 @@ function drawSerpent(ctx, state, clockMs) {
   const head = segs[0];
   if (state.aim && !state.gameOver) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(34, 230, 255, 0.16)';
+    ctx.strokeStyle = activeSkin.accent;
+    ctx.globalAlpha = 0.22;
     ctx.lineWidth = 1.4;
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
@@ -503,23 +716,24 @@ function drawSerpent(ctx, state, clockMs) {
     const t = i / Math.max(1, n - 1); // 0 = bas yakini, 1 = kuyruk ucu
     const seg = segs[i];
     const radius = HEAD_RADIUS_PX * (0.94 - 0.62 * t);
-
-    // Camgobeginden pembe-mora gecen neon renk
-    const rCol = Math.round(34 + (255 - 34) * t);
-    const gCol = Math.round(230 + (43 - 230) * t);
-    const bCol = Math.round(255 + (214 - 255) * t);
-    const color = `rgb(${rCol}, ${gCol}, ${bCol})`;
+    const color = sampleSkinColor(activeSkin, t, i, clockMs);
 
     ctx.beginPath();
     ctx.fillStyle = color;
     ctx.arc(seg.x, seg.y, radius, 0, TWO_PI);
     ctx.fill();
 
-    // Ic parlak enerji seridi (her segmentte ince acik cekirdek)
-    if (radius > 5) {
+    // Ic parlak enerji seridi / Samanyolu yildiz tozu pariltisi
+    if (radius > 4.6) {
       ctx.beginPath();
-      ctx.fillStyle = 'rgba(240, 252, 255, 0.45)';
-      ctx.arc(seg.x, seg.y, radius * 0.42, 0, TWO_PI);
+      if (activeSkin.pattern === 'starry') {
+        const twinkle = (i + Math.floor(clockMs / 180)) % 3 === 0;
+        ctx.fillStyle = twinkle ? '#fef08a' : 'rgba(240, 252, 255, 0.35)';
+        ctx.arc(seg.x, seg.y, radius * (twinkle ? 0.42 : 0.24), 0, TWO_PI);
+      } else {
+        ctx.fillStyle = 'rgba(245, 253, 255, 0.42)';
+        ctx.arc(seg.x, seg.y, radius * 0.4, 0, TWO_PI);
+      }
       ctx.fill();
     }
   }
@@ -529,15 +743,15 @@ function drawSerpent(ctx, state, clockMs) {
   ctx.translate(head.x, head.y);
   ctx.rotate(state.angle);
 
-  ctx.shadowColor = '#22e6ff';
+  ctx.shadowColor = activeSkin.headColor;
   ctx.shadowBlur = 18;
-  ctx.fillStyle = '#22e6ff';
+  ctx.fillStyle = activeSkin.headColor;
   ctx.beginPath();
   ctx.ellipse(1, 0, HEAD_RADIUS_PX * 1.12, HEAD_RADIUS_PX * 0.96, 0, 0, TWO_PI);
   ctx.fill();
 
   ctx.shadowBlur = 0;
-  ctx.fillStyle = '#e8fdff';
+  ctx.fillStyle = activeSkin.headCore;
   ctx.beginPath();
   ctx.ellipse(2, 0, HEAD_RADIUS_PX * 0.52, HEAD_RADIUS_PX * 0.42, 0, 0, TWO_PI);
   ctx.fill();
@@ -549,10 +763,10 @@ function drawSerpent(ctx, state, clockMs) {
   ctx.arc(5, 4.6, 2.6, 0, TWO_PI);
   ctx.fill();
 
-  ctx.fillStyle = '#ffd23f';
+  ctx.fillStyle = activeSkin.eyeColor;
   ctx.beginPath();
-  ctx.arc(5.8, -4.6, 1.1, 0, TWO_PI);
-  ctx.arc(5.8, 4.6, 1.1, 0, TWO_PI);
+  ctx.arc(5.8, -4.6, 1.15, 0, TWO_PI);
+  ctx.arc(5.8, 4.6, 1.15, 0, TWO_PI);
   ctx.fill();
 
   ctx.restore();
@@ -668,7 +882,7 @@ function drawHud(ctx, state, bestScore) {
 
   ctx.font = '700 13px Rajdhani, sans-serif';
   ctx.fillStyle = '#22e6ff';
-  ctx.fillText('NEON SERPENT', width / 2, 46);
+  ctx.fillText('IŞIK YILANI', width / 2, 46);
 
   // Sag ust: Skor + En yuksek (sag ustteki HTML baglanti rozetinin altinda)
   ctx.textAlign = 'right';
@@ -786,6 +1000,175 @@ function drawGameOverOverlay(ctx, state, bestScore, isNewBest, chooser) {
   ctx.restore();
 }
 
+function drawMiniSerpentPreview(ctx, cx, cy, skin, clockMs) {
+  const count = 13;
+  const spanX = 112;
+  ctx.save();
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const t = i / (count - 1);
+    const px = cx + spanX * 0.44 - t * spanX;
+    const py = cy + Math.sin(t * 5.2 - clockMs * 0.0045) * 11;
+    const rad = i === 0 ? 10 : 8.5 * (1 - 0.55 * t);
+
+    ctx.fillStyle = i === 0 ? skin.headColor : sampleSkinColor(skin, t, i, clockMs);
+    if (i === 0) {
+      ctx.shadowColor = skin.headColor;
+      ctx.shadowBlur = 12;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, TWO_PI);
+    ctx.fill();
+
+    if (i > 0 && rad > 4) {
+      ctx.fillStyle = skin.pattern === 'starry' && i % 3 === 0 ? '#fef08a' : 'rgba(255, 255, 255, 0.38)';
+      ctx.beginPath();
+      ctx.arc(px, py, rad * 0.36, 0, TWO_PI);
+      ctx.fill();
+    }
+  }
+
+  // Mini gozler
+  const headX = cx + spanX * 0.44;
+  const headY = cy + Math.sin(-clockMs * 0.0045) * 11;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(headX + 3.5, headY - 3.2, 2, 0, TWO_PI);
+  ctx.arc(headX + 3.5, headY + 3.2, 2, 0, TWO_PI);
+  ctx.fill();
+  ctx.fillStyle = skin.eyeColor;
+  ctx.beginPath();
+  ctx.arc(headX + 4.1, headY - 3.2, 0.9, 0, TWO_PI);
+  ctx.arc(headX + 4.1, headY + 3.2, 0.9, 0, TWO_PI);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Neon Serpent Renk Magazasi ekranini cizer (8 ucretsiz kostum + OYNA dugmesi).
+ */
+export function renderSerpentShopScene(
+  ctx,
+  {
+    width = 960,
+    height = 600,
+    chooser = null,
+    selectedSkinId = SERPENT_SKINS[0].id,
+    bestScore = 0,
+    clockMs = 0,
+    aim = null,
+  } = {},
+) {
+  ctx.save();
+
+  // Radyal neon arka plan
+  if (typeof ctx.createRadialGradient === 'function') {
+    const bg = ctx.createRadialGradient(width / 2, height * 0.25, 30, width / 2, height * 0.5, width * 0.72);
+    bg.addColorStop(0, '#2a0b5e');
+    bg.addColorStop(0.55, '#0b0326');
+    bg.addColorStop(1, '#05010f');
+    ctx.fillStyle = bg;
+  } else {
+    ctx.fillStyle = '#0b0326';
+  }
+  ctx.fillRect(0, 0, width, height);
+
+  // Ust baslik
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '400 32px Audiowide, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 18;
+  ctx.fillText('SOLUCAN MAĞAZASI', width / 2, 58);
+  ctx.shadowBlur = 0;
+
+  ctx.font = '600 14px Rajdhani, sans-serif';
+  ctx.fillStyle = '#b9b0e6';
+  const sub = bestScore > 0
+    ? `Tüm renkler ücretsiz · Bir kostüm seç ve oyna · En yüksek: ${bestScore}`
+    : 'Tüm renkler ücretsiz · Bir kostüm seç ve oyna';
+  ctx.fillText(sub, width / 2, 84);
+
+  if (chooser && Array.isArray(chooser.items)) {
+    for (let i = 0; i < chooser.items.length; i += 1) {
+      const item = chooser.items[i];
+      const { x, y, w, h } = item.rect;
+      const isFocused = i === chooser.focusedIndex;
+
+      if (item.id === 'play') {
+        const activeSkin = getSerpentSkin(selectedSkinId);
+        ctx.save();
+        if (isFocused) {
+          ctx.shadowColor = activeSkin.accent;
+          ctx.shadowBlur = 22;
+        }
+        drawRoundedRect(ctx, x, y, w, h, 14);
+        ctx.fillStyle = isFocused ? activeSkin.accent : 'rgba(34, 230, 255, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = activeSkin.accent;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.font = '400 17px Audiowide, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = isFocused ? '#090220' : '#ffffff';
+        ctx.fillText(item.label, x + w / 2, y + h / 2 + 1);
+        ctx.restore();
+        continue;
+      }
+
+      const skin = item.skin;
+      const isEquipped = skin.id === selectedSkinId;
+
+      ctx.save();
+      if (isFocused || isEquipped) {
+        ctx.shadowColor = skin.accent;
+        ctx.shadowBlur = isFocused ? 22 : 12;
+      }
+      drawRoundedRect(ctx, x, y, w, h, 14);
+      ctx.fillStyle = isEquipped ? 'rgba(26, 12, 72, 0.94)' : 'rgba(18, 6, 55, 0.85)';
+      ctx.fill();
+      ctx.lineWidth = isEquipped ? 2.4 : isFocused ? 2 : 1.5;
+      ctx.strokeStyle = isEquipped || isFocused ? skin.accent : '#3b2a7a';
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Sag ust durum rozeti: SECILI veya UCRETSIZ
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '700 11px Rajdhani, sans-serif';
+      ctx.fillStyle = isEquipped ? '#39ff88' : '#ffd23f';
+      ctx.fillText(isEquipped ? 'SEÇİLİ ✓' : 'ÜCRETSİZ', x + w - 12, y + 20);
+
+      // Canli mini solucan onizlemesi
+      drawMiniSerpentPreview(ctx, x + w / 2, y + 60, skin, clockMs);
+
+      // Kostum adi
+      ctx.textAlign = 'center';
+      ctx.font = '400 13px Audiowide, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(skin.name, x + w / 2, y + 114);
+
+      // Temsil ettigi anlam
+      ctx.font = '500 12px Rajdhani, sans-serif';
+      ctx.fillStyle = '#b9b0e6';
+      ctx.fillText(skin.meaning, x + w / 2, y + 135);
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+
+  if (aim) {
+    drawSmallCrosshair(ctx, aim);
+  }
+}
+
 /**
  * Neon Serpent sahnesinin tamamini cizer.
  */
@@ -793,9 +1176,10 @@ export function renderSerpentScene(
   ctx,
   state,
   fx,
-  { bestScore = 0, isNewBest = false, chooser = null, aim = null } = {},
+  { bestScore = 0, isNewBest = false, chooser = null, aim = null, skin = null } = {},
 ) {
   const activeAim = aim || state.aim;
+  const activeSkin = skin || SERPENT_SKINS[0];
 
   ctx.save();
 
@@ -810,7 +1194,7 @@ export function renderSerpentScene(
   drawArenaBackground(ctx, state, fx ? fx.wallFlashMs : 0);
   drawOrbs(ctx, state.orbs, fx ? fx.clockMs : state.timeMs);
   drawHazards(ctx, state.hazards, fx ? fx.clockMs : state.timeMs);
-  drawSerpent(ctx, state, fx ? fx.clockMs : state.timeMs);
+  drawSerpent(ctx, state, fx ? fx.clockMs : state.timeMs, activeSkin);
   drawEffects(ctx, fx);
 
   ctx.restore();

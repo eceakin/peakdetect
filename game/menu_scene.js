@@ -555,12 +555,12 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   }
   ctx.restore();
 
-  // Oyun adi (Audiowide, buyuk harf - Ingilizce ozel ad oldugu icin toUpperCase)
+  // Oyun adi (Audiowide, Turkce buyuk harf)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.font = '400 15px Audiowide, sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 116);
+  ctx.fillText(item.title.toLocaleUpperCase('tr-TR'), x + w / 2, y + 116);
 
   // Aciklama (Rajdhani, text-2)
   ctx.font = '500 13px Rajdhani, sans-serif';
@@ -648,7 +648,7 @@ export function createMenuScene() {
     ctx.textBaseline = 'alphabetic';
     ctx.font = '400 11px Audiowide, sans-serif';
     ctx.fillStyle = '#ff2bd6';
-    ctx.fillText('PEAKDETECT · NEON ARCADE · MENÜ', 22, 26);
+    ctx.fillText('MENÜ', 22, 26);
 
     // Ana baslik (pembe parlamali Audiowide)
     ctx.textAlign = 'center';
@@ -656,16 +656,9 @@ export function createMenuScene() {
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#ff2bd6';
     ctx.shadowBlur = 26;
-    ctx.fillText('PEAKDETECT', width / 2, 92);
+    ctx.fillText('PEAKDETECT', width / 2, 102);
     ctx.shadowBlur = 10;
-    ctx.fillText('PEAKDETECT', width / 2, 92);
-
-    // Alt baslik (camgobegi parlamali Audiowide)
-    ctx.font = '400 13px Audiowide, sans-serif';
-    ctx.fillStyle = '#22e6ff';
-    ctx.shadowColor = '#22e6ff';
-    ctx.shadowBlur = 10;
-    drawSpacedText(ctx, 'BİLEĞİNLE OYNA', width / 2, 122, 6);
+    ctx.fillText('PEAKDETECT', width / 2, 102);
     ctx.restore();
 
     // Oyun kartlari

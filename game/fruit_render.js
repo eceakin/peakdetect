@@ -1078,7 +1078,7 @@ function drawHud(ctx, state, bestScore) {
 
   ctx.font = '700 13px Rajdhani, sans-serif';
   ctx.fillStyle = '#ff9f1c';
-  ctx.fillText('PEAK SLICE', width / 2, 46);
+  ctx.fillText('MEYVE KILICI', width / 2, 46);
 
   // Sag ust: Skor + En yuksek skor (sag ustteki HTML baglanti rozetinin altinda)
   ctx.textAlign = 'right';

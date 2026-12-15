@@ -62,7 +62,7 @@ export function createBrickScene() {
     resetGameOverChooser();
 
     shared.ui.setHint(BRICK_HINT);
-    shared.ui.setLastEvent('Neon Brick başladı');
+    shared.ui.setLastEvent('Tuğla Fırtınası başladı');
     if (typeof shared.setAimMode === 'function') {
       shared.setAimMode('FREE');
     }
@@ -85,7 +85,7 @@ export function createBrickScene() {
     isNewBest = false;
     wasGameOver = false;
     resetGameOverChooser();
-    shared.ui.setLastEvent('Neon Brick yeniden başlatıldı');
+    shared.ui.setLastEvent('Tuğla Fırtınası yeniden başlatıldı');
   }
 
   function onEvent(ev) {
