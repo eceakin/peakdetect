@@ -30,6 +30,18 @@ test('keyToHubEvent: 1/2/3 tuslari via:key ile spell olayina donusur', () => {
     gesture: 'ICE',
     via: 'key',
   });
+  assert.deepEqual(keyToHubEvent('Digit4', '4'), {
+    type: 'shortcut',
+    index: 3,
+  });
+  assert.deepEqual(keyToHubEvent('Digit5', '5'), {
+    type: 'shortcut',
+    index: 4,
+  });
+  assert.deepEqual(keyToHubEvent('Digit6', '6'), {
+    type: 'shortcut',
+    index: 5,
+  });
 });
 
 test('keyToHubEvent: ok tuslari, Esc, Space ve Enter dogru olaylari uretir', () => {
@@ -42,7 +54,7 @@ test('keyToHubEvent: ok tuslari, Esc, Space ve Enter dogru olaylari uretir', () 
 
 test('keyToHubEvent: bilinmeyen tuslar null doner', () => {
   assert.equal(keyToHubEvent('KeyA', 'a'), null);
-  assert.equal(keyToHubEvent('Digit4', '4'), null);
+  assert.equal(keyToHubEvent('Digit7', '7'), null);
   assert.equal(keyToHubEvent('ArrowUp', 'ArrowUp'), null);
   assert.equal(keyToHubEvent('ShiftLeft', 'Shift'), null);
   assert.equal(keyToHubEvent(undefined, undefined), null);

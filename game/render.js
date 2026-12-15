@@ -10,21 +10,21 @@ import {
 import { drawEffects, drawWall } from './effects.js';
 
 export const SPELL_COLORS = Object.freeze({
-  WEB: '#22c55e',  // yesil
-  ICE: '#38bdf8',  // mavi
-  FIRE: '#ef4444', // kirmizi
+  WEB: '#39ff88',  // neon yesil
+  ICE: '#22e6ff',  // neon camgobegi
+  FIRE: '#ff4d6d', // neon kirmizi
 });
 
 function drawCenterMark(ctx, width, height) {
-  // Ekran merkezi referans isareti
+  // Ekran merkezi neon referans isareti
   ctx.save();
-  ctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 43, 214, 0.28)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(width / 2 - 8, height / 2);
-  ctx.lineTo(width / 2 + 8, height / 2);
-  ctx.moveTo(width / 2, height / 2 - 8);
-  ctx.lineTo(width / 2, height / 2 + 8);
+  ctx.moveTo(width / 2 - 9, height / 2);
+  ctx.lineTo(width / 2 + 9, height / 2);
+  ctx.moveTo(width / 2, height / 2 - 9);
+  ctx.lineTo(width / 2, height / 2 + 9);
   ctx.stroke();
   ctx.restore();
 }
@@ -34,34 +34,49 @@ function drawSpider(ctx, enemy) {
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
 
-  // 6 bacak (hizli zikzak kosucu gorunumu)
-  ctx.strokeStyle = '#4ade80';
-  ctx.lineWidth = 2;
+  // 6 eklemli neon-yesil bacak (WEB zayif)
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = '#39ff88';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  const legAngles = [-0.6, 0, 0.6];
+  const legAngles = [-0.62, 0, 0.62];
   for (const a of legAngles) {
-    const sy = Math.sin(a) * r * 0.75;
-    ctx.moveTo(-r * 0.6, sy);
-    ctx.lineTo(-r * 1.45, sy - 4);
-    ctx.moveTo(r * 0.6, sy);
-    ctx.lineTo(r * 1.45, sy - 4);
+    const sy = Math.sin(a) * r * 0.72;
+    ctx.moveTo(-r * 0.58, sy);
+    ctx.lineTo(-r * 1.15, sy - 6);
+    ctx.lineTo(-r * 1.5, sy + 2);
+    ctx.moveTo(r * 0.58, sy);
+    ctx.lineTo(r * 1.15, sy - 6);
+    ctx.lineTo(r * 1.5, sy + 2);
   }
   ctx.stroke();
 
-  // Kucuk oval govde (yesil = WEB zayif)
-  ctx.fillStyle = '#15803d';
-  ctx.strokeStyle = '#22c55e';
-  ctx.lineWidth = 2;
+  // Koyu neon-zumrut govde + parlak #39ff88 dis kontur
+  ctx.fillStyle = '#09221a';
+  ctx.strokeStyle = '#39ff88';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.ellipse(0, 0, r * 0.85, r, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Parlak gozler
-  ctx.fillStyle = '#bbf7d0';
+  // Sirt neon kum saati vurgusu
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(57, 255, 136, 0.35)';
   ctx.beginPath();
-  ctx.arc(-3.5, r * 0.3, 2, 0, Math.PI * 2);
-  ctx.arc(3.5, r * 0.3, 2, 0, Math.PI * 2);
+  ctx.moveTo(0, -r * 0.42);
+  ctx.lineTo(r * 0.28, -r * 0.08);
+  ctx.lineTo(0, r * 0.14);
+  ctx.lineTo(-r * 0.28, -r * 0.08);
+  ctx.closePath();
+  ctx.fill();
+
+  // Parlak neon gozler
+  ctx.fillStyle = '#eafff2';
+  ctx.beginPath();
+  ctx.arc(-4, r * 0.34, 2.3, 0, Math.PI * 2);
+  ctx.arc(4, r * 0.34, 2.3, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -72,15 +87,17 @@ function drawGolem(ctx, enemy) {
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
 
-  // Buyuk sekizgen tas govde (kirmizi/turuncu cekirdek = FIRE zayif)
-  ctx.fillStyle = '#57534e';
-  ctx.strokeStyle = '#a8a29e';
-  ctx.lineWidth = 2.5;
+  // Koyu lav-obsidyen sekizgen zirh + neon kirmizi/turuncu dis parlama (FIRE zayif)
+  ctx.shadowColor = '#ff4d6d';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#1f0c24';
+  ctx.strokeStyle = '#ff4d6d';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   const sides = 8;
   for (let i = 0; i < sides; i += 1) {
     const angle = (Math.PI * 2 * i) / sides + Math.PI / 8;
-    const rad = i % 2 === 0 ? r : r * 0.9;
+    const rad = i % 2 === 0 ? r : r * 0.88;
     const px = Math.cos(angle) * rad;
     const py = Math.sin(angle) * rad;
     if (i === 0) ctx.moveTo(px, py);
@@ -90,21 +107,29 @@ function drawGolem(ctx, enemy) {
   ctx.fill();
   ctx.stroke();
 
-  // Ic kor catlaklari
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 2;
+  // Ic neon kor catlaklari
+  ctx.shadowColor = '#ff9f1c';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = '#ff9f1c';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(-r * 0.45, -r * 0.2);
+  ctx.moveTo(-r * 0.5, -r * 0.22);
   ctx.lineTo(0, 0);
-  ctx.lineTo(r * 0.45, r * 0.25);
-  ctx.moveTo(0, -r * 0.45);
-  ctx.lineTo(0, r * 0.45);
+  ctx.lineTo(r * 0.5, r * 0.26);
+  ctx.moveTo(0, -r * 0.52);
+  ctx.lineTo(0, r * 0.52);
   ctx.stroke();
 
-  // Parlayan cekirdek
-  ctx.fillStyle = '#f97316';
+  // Parlayan altin-turuncu cekirdek
+  ctx.fillStyle = '#ffd23f';
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.11, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -115,27 +140,38 @@ function drawMage(ctx, enemy) {
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
 
-  // Sivri baslikli ucgen siluet (mor/mavi = ICE kalkaniyla sekme)
-  ctx.fillStyle = '#312e81';
-  ctx.strokeStyle = '#a855f7';
-  ctx.lineWidth = 2.2;
+  // Kozmik mor pelerin + neon pembe dis parlama (ICE kalkaniyla sekme)
+  ctx.shadowColor = '#ff2bd6';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#180842';
+  ctx.strokeStyle = '#ff2bd6';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(0, -r * 1.25);
-  ctx.lineTo(r * 1.05, r * 0.9);
-  ctx.lineTo(-r * 1.05, r * 0.9);
+  ctx.moveTo(0, -r * 1.28);
+  ctx.lineTo(r * 1.08, r * 0.92);
+  ctx.lineTo(-r * 1.08, r * 0.92);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Asa / enerji kuresi
-  ctx.fillStyle = '#38bdf8';
+  // Parlayan camgobegi enerji kuresi + run halkasi
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = 'rgba(34, 230, 255, 0.55)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.arc(0, r * 0.15, r * 0.34, 0, Math.PI * 2);
+  ctx.arc(0, r * 0.16, r * 0.48, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#22e6ff';
+  ctx.beginPath();
+  ctx.arc(0, r * 0.16, r * 0.32, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#e0f2fe';
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(0, r * 0.15, r * 0.15, 0, Math.PI * 2);
+  ctx.arc(0, r * 0.16, r * 0.14, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -156,17 +192,19 @@ function drawEnemies(ctx, enemies) {
 function drawProjectiles(ctx, projectiles) {
   for (const proj of projectiles) {
     ctx.save();
-    const color = proj.reflected ? '#38bdf8' : '#f43f5e';
-    const core = proj.reflected ? '#e0f2fe' : '#ffe4e6';
+    const color = proj.reflected ? '#22e6ff' : '#ff2bd6';
+    const core = proj.reflected ? '#ffffff' : '#ffe4f5';
 
-    // Kisa kuyruk
+    // Parlayan kuyruk
     const speed = Math.hypot(proj.vx, proj.vy) || 1;
-    const tailX = proj.x - (proj.vx / speed) * 18;
-    const tailY = proj.y - (proj.vy / speed) * 18;
+    const tailX = proj.x - (proj.vx / speed) * 22;
+    const tailY = proj.y - (proj.vy / speed) * 22;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.4;
     ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.65;
+    ctx.globalAlpha = 0.72;
     ctx.beginPath();
     ctx.moveTo(tailX, tailY);
     ctx.lineTo(proj.x, proj.y);
@@ -179,9 +217,10 @@ function drawProjectiles(ctx, projectiles) {
     ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.shadowBlur = 0;
     ctx.fillStyle = core;
     ctx.beginPath();
-    ctx.arc(proj.x, proj.y, proj.radius * 0.45, 0, Math.PI * 2);
+    ctx.arc(proj.x, proj.y, proj.radius * 0.48, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -197,21 +236,24 @@ function drawIceShield(ctx, state) {
   ctx.save();
   ctx.translate(player.x, player.y);
 
-  // Yarim saydam buz dolgu
-  ctx.fillStyle = `rgba(56, 189, 248, ${0.12 + 0.14 * ratio})`;
+  // Yarim saydam neon buz kubbesi
+  ctx.fillStyle = `rgba(34, 230, 255, ${0.14 + 0.14 * ratio})`;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Parlak dis cember
-  ctx.strokeStyle = `rgba(125, 211, 252, ${0.45 + 0.55 * ratio})`;
+  // Parlak neon dis cember
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 16;
+  ctx.strokeStyle = `rgba(34, 230, 255, ${0.55 + 0.45 * ratio})`;
   ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
 
   // Kalan kalkan suresi yayi
-  ctx.strokeStyle = '#e0f2fe';
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(0, 0, radius - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
@@ -226,22 +268,34 @@ function drawPlayer(ctx, player, aim) {
   ctx.save();
   ctx.translate(player.x, player.y);
 
-  // Govde
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2.5;
+  // Neon Arcade oyuncu cekirdegi
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#120637';
+  ctx.strokeStyle = '#39ff88';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Nisangaha bakan yon gostergesi
-  ctx.rotate(angle);
-  ctx.fillStyle = '#f8fafc';
+  // Ic camgobegi enerji halkasi
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(34, 230, 255, 0.65)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(player.radius + 10, 0);
-  ctx.lineTo(player.radius - 3, -6);
-  ctx.lineTo(player.radius - 3, 6);
+  ctx.arc(0, 0, player.radius * 0.56, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Nisangaha bakan neon yon oku
+  ctx.rotate(angle);
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(player.radius + 11, 0);
+  ctx.lineTo(player.radius - 2, -6.5);
+  ctx.lineTo(player.radius - 2, 6.5);
   ctx.closePath();
   ctx.fill();
 
@@ -435,7 +489,7 @@ function drawGameOver(ctx, state) {
 }
 
 export function renderScene(ctx, state) {
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#05010f';
   ctx.fillRect(0, 0, state.width, state.height);
 
   drawWall(ctx, state.width, state.height);

@@ -6,17 +6,17 @@
 export const BRICK_W = 64;            // tugla genisligi (px)
 export const BRICK_H = 28;            // tugla yuksekligi (px)
 export const MORTAR_PX = 3;           // tuglalar arasi harc kalinligi (px)
-export const WALL_DIM_ALPHA = 0.4;    // duvarin ustundeki karartma katmani (0..1)
-export const WALL_MORTAR_COLOR = '#220b0a';   // harc rengi
+export const WALL_DIM_ALPHA = 0.46;   // duvarin ustundeki karartma katmani (0..1)
+export const WALL_MORTAR_COLOR = '#18051f';   // koyu neon-mor harc rengi
 export const BRICK_NOISE_FREQ_X = 0.6;        // tugla tonu gurultusu yatay frekansi (tugla basina)
 export const BRICK_NOISE_FREQ_Y = 0.9;        // tugla tonu gurultusu dikey frekansi (tugla basina)
 export const BRICK_NOISE_SMOOTH_W = 0.65;     // yumusak gurultu agirligi (kalani tugla basina rastgele)
-export const BRICK_R_MIN = 105;               // en acik/koyu kirmizi kanal alt siniri (0..255)
-export const BRICK_R_RANGE = 60;              // kirmizi kanal degisim araligi
-export const BRICK_G_MIN = 30;                // yesil kanal alt siniri
-export const BRICK_G_RANGE = 22;              // yesil kanal degisim araligi
-export const BRICK_B_MIN = 26;                // mavi kanal alt siniri
-export const BRICK_B_RANGE = 16;              // mavi kanal degisim araligi
+export const BRICK_R_MIN = 116;               // en acik/koyu kirmizi kanal alt siniri (0..255)
+export const BRICK_R_RANGE = 66;              // kirmizi kanal degisim araligi
+export const BRICK_G_MIN = 14;                // yesil kanal alt siniri
+export const BRICK_G_RANGE = 18;              // yesil kanal degisim araligi
+export const BRICK_B_MIN = 36;                // mavi kanal alt siniri (neon yakut tonu)
+export const BRICK_B_RANGE = 28;              // mavi kanal degisim araligi
 
 // --- WEB sabitleri ---
 export const ROPE_SEGMENTS = 28;              // ip nokta sayisi (parca)
@@ -315,15 +315,45 @@ function paintWall(wctx, width, height) {
     const h = b.h - MORTAR_PX;
     wctx.fillStyle = `rgb(${c.r}, ${c.g}, ${c.b})`;
     wctx.fillRect(x, y, w, h);
-    // Ust kenarda ince parlak cizgi, alt kenarda ince golge
-    wctx.fillStyle = 'rgba(255, 190, 170, 0.22)';
-    wctx.fillRect(x, y, w, 1);
-    wctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-    wctx.fillRect(x, y + h - 1, w, 1);
+
+    // Neon yakut ust parilti cizgisi ve derin mor alt golge
+    wctx.fillStyle = 'rgba(255, 86, 146, 0.34)';
+    wctx.fillRect(x, y, w, 1.5);
+    wctx.fillStyle = 'rgba(9, 2, 22, 0.42)';
+    wctx.fillRect(x, y + h - 2, w, 2);
+
+    // Secili vurgulu neon-kirmizi tugla cerceveleri (deterministik)
+    if (hash01(b.col + 17, b.row + 31) > 0.84) {
+      wctx.strokeStyle = 'rgba(255, 45, 117, 0.42)';
+      wctx.lineWidth = 1.2;
+      wctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    }
   }
-  // Efektlerin ve dusmanlarin okunmasi icin hafif karartma
-  wctx.fillStyle = `rgba(10, 2, 2, ${WALL_DIM_ALPHA})`;
-  wctx.fillRect(0, 0, width, height);
+
+  // Neon Arcade kirmizi-mor radyal isik + kenar karartmasi (vignette)
+  if (typeof wctx.createRadialGradient === 'function') {
+    const glow = wctx.createRadialGradient(
+      width * 0.5,
+      height * 0.32,
+      Math.min(width, height) * 0.08,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.72,
+    );
+    glow.addColorStop(0, 'rgba(255, 38, 102, 0.16)');
+    glow.addColorStop(0.5, `rgba(18, 4, 34, ${WALL_DIM_ALPHA})`);
+    glow.addColorStop(1, 'rgba(5, 1, 15, 0.78)');
+    wctx.fillStyle = glow;
+    wctx.fillRect(0, 0, width, height);
+  } else {
+    wctx.fillStyle = `rgba(12, 2, 18, ${WALL_DIM_ALPHA})`;
+    wctx.fillRect(0, 0, width, height);
+  }
+
+  // Ince neon-kirmizi arena cercevesi
+  wctx.strokeStyle = 'rgba(255, 45, 117, 0.36)';
+  wctx.lineWidth = 2;
+  wctx.strokeRect(8, 8, Math.max(0, width - 16), Math.max(0, height - 16));
 }
 
 // Duvari offscreen canvas'a bir kez cizer; boyut degisince yeniden cizer.
@@ -343,17 +373,26 @@ function drawRope(ctx, fx, t) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = fx.hit ? 2 : 1.5;
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = fx.hit ? 12 : 6;
+  ctx.strokeStyle = '#39ff88';
+  ctx.lineWidth = fx.hit ? 3.2 : 2;
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.stroke();
-  // Uctaki kucuk dugum
+
+  // Beyaz parlak ic iplik
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#eafff2';
+  ctx.lineWidth = fx.hit ? 1.4 : 1;
+  ctx.stroke();
+
+  // Uctaki parlak dugum
   const tip = pts[pts.length - 1];
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(tip.x, tip.y, fx.hit ? 3.5 : 2.5, 0, TWO_PI);
+  ctx.arc(tip.x, tip.y, fx.hit ? 3.8 : 2.6, 0, TWO_PI);
   ctx.fill();
   ctx.restore();
 }
@@ -399,8 +438,10 @@ function drawLandedWeb(ctx, web) {
   ctx.save();
   ctx.translate(web.x, web.y);
   ctx.globalAlpha = alpha * (web.hit ? 1 : WEB_MISS_ALPHA);
-  ctx.strokeStyle = '#f1f5f9';
-  ctx.lineWidth = web.hit ? 1.4 : 1;
+  ctx.shadowColor = '#39ff88';
+  ctx.shadowBlur = web.hit ? 10 : 4;
+  ctx.strokeStyle = '#d1fae5';
+  ctx.lineWidth = web.hit ? 1.6 : 1.1;
   ctx.lineCap = 'round';
 
   ctx.beginPath();
@@ -491,9 +532,11 @@ function drawIceGlint(ctx, x, y, radius, rays, burstT, alphaScale) {
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha = fade * alphaScale;
-  ctx.strokeStyle = '#e0f2fe';
-  ctx.fillStyle = '#bae6fd';
-  ctx.lineWidth = 2;
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = '#22e6ff';
+  ctx.fillStyle = '#e0faff';
+  ctx.lineWidth = 2.2;
   ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i < rays; i += 1) {

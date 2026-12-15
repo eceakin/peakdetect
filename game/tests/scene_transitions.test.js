@@ -7,6 +7,10 @@ import { createSceneManager } from '../scene_manager.js';
 import { createMenuScene } from '../menu_scene.js';
 import { createShooterScene } from '../shooter_scene.js';
 import { createFruitScene } from '../fruit_scene.js';
+import { createSerpentScene } from '../serpent_scene.js';
+import { createTowerScene } from '../tower_scene.js';
+import { createBrickScene } from '../brick_scene.js';
+import { createFrenzyScene } from '../frenzy_scene.js';
 import { createMenuLayout } from '../menu_logic.js';
 import { getLandedWebs, resetEffects, resetWallCache } from '../effects.js';
 
@@ -105,6 +109,10 @@ function setupScenes() {
   mgr.register(createMenuScene());
   mgr.register(createShooterScene());
   mgr.register(createFruitScene());
+  mgr.register(createSerpentScene());
+  mgr.register(createTowerScene());
+  mgr.register(createBrickScene());
+  mgr.register(createFrenzyScene());
   mgr.switchTo('menu');
   mgr.update(16);
 
@@ -289,4 +297,152 @@ test('Peak Slice girisinde setAimMode(FREE), cikisinda setAimMode(HOLD) cagrilir
   mgr.update(16);
   assert.equal(mgr.getActiveName(), 'menu');
   assert.deepEqual(aimModes, ['FREE', 'HOLD']);
+
+  // Neon Serpent'e gir (3 / FIRE) -> FREE, cik (Esc) -> HOLD
+  mgr.handleEvent({ type: 'spell', gesture: 'FIRE', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'serpent');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE']);
+
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD']);
+
+  // Neon Tower'a gir (4 / shortcut) -> FREE, cik (Esc) -> HOLD
+  mgr.handleEvent({ type: 'shortcut', index: 3 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'tower');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD', 'FREE']);
+
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.deepEqual(aimModes, ['FREE', 'HOLD', 'FREE', 'HOLD', 'FREE', 'HOLD']);
+});
+
+test('Neon Serpent sahnesinde spell/Enter yok sayilir; oyun bitince Enter tekrar, Esc menu', () => {
+  const { mgr, getRecenterCount } = setupScenes();
+
+  // 3 -> Neon Serpent
+  mgr.handleEvent({ type: 'spell', gesture: 'FIRE', via: 'key' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'serpent');
+  assert.equal(getRecenterCount(), 1);
+
+  // Oyun sirasinda spell ve Enter yok sayilir
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.handleEvent({ type: 'restart' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'serpent');
+
+  // Sag duvara dogru surup 3 cani bitir (dokunulmazlik sureleri dahil ilerlet)
+  let isGameOver = false;
+  for (let i = 0; i < 400; i += 1) {
+    mgr.handleEvent({ type: 'aim', x: W, y: H / 2 });
+    mgr.update(40);
+    const ctx = renderWithMockDom(mgr);
+    if (ctx.texts.includes('OYUN BİTTİ')) {
+      isGameOver = true;
+      break;
+    }
+  }
+  assert.equal(isGameOver, true, 'duvara carpmalarla oyun bitmeli');
+
+  // Enter -> yeniden baslar
+  mgr.handleEvent({ type: 'restart' });
+  mgr.update(16);
+  const ctxRestarted = renderWithMockDom(mgr);
+  assert.equal(ctxRestarted.texts.includes('OYUN BİTTİ'), false, 'Enter ile yeni oyun baslamali');
+
+  // Esc -> menuye doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+});
+
+test('Neon Tower 3 kule secimi: kilitli kule acilmaz, Galata baslar, Esc kule secimine ve ana menuye doner', () => {
+  const { mgr, getRecenterCount } = setupScenes();
+
+  // 4 -> Neon Tower (kule secim ekrani acilir)
+  mgr.handleEvent({ type: 'shortcut', index: 3 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'tower');
+  assert.equal(getRecenterCount(), 1);
+
+  const ctxSelect = renderWithMockDom(mgr);
+  assert.ok(ctxSelect.texts.includes('NEON TOWER'));
+  assert.ok(ctxSelect.texts.includes('GALATA KULESİ'));
+
+  // Kilitli 2. kuleye (ICE / 2) basinca oyun baslamaz, secim ekraninda kalir
+  mgr.handleEvent({ type: 'spell', gesture: 'ICE', via: 'key' });
+  mgr.update(16);
+  const ctxLocked = renderWithMockDom(mgr);
+  assert.ok(ctxLocked.texts.some((t) => t.includes('kilitli')), 'kilitli uyarisi gorunmeli');
+
+  // Acik 1. kule (WEB / 1 -> Galata Kulesi) baslar
+  mgr.handleEvent({ type: 'spell', gesture: 'WEB', via: 'key' });
+  mgr.update(32);
+  const ctxPlay = renderWithMockDom(mgr);
+  assert.ok(
+    ctxPlay.texts.some((t) => t.includes('GALATA KULESİ')),
+    'Galata Kulesi baslamis olmali',
+  );
+
+  // Oyun sirasinda Esc -> kule secimine doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'tower');
+  const ctxBackSelect = renderWithMockDom(mgr);
+  assert.ok(ctxBackSelect.texts.includes('İZMİR SAAT KULESİ'));
+
+  // Kule seciminde tekrar Esc -> ana menuye doner
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+});
+
+test('Neon Brick sahnesi: 5 ile acilir, FREE/HOLD modu gonderir ve Esc ile menuye doner', () => {
+  const { mgr, aimModes, getRecenterCount } = setupScenes();
+
+  mgr.handleEvent({ type: 'shortcut', index: 4 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'brick');
+  assert.equal(getRecenterCount(), 1);
+  assert.equal(aimModes[aimModes.length - 1], 'FREE');
+
+  // Tiklama ile top firlatilir ve cizim hatasiz calisir
+  mgr.handleEvent({ type: 'click', x: W / 2, y: H / 2 });
+  mgr.update(40);
+  const ctxPlay = renderWithMockDom(mgr);
+  assert.ok(ctxPlay.texts.includes('NEON BRICK'));
+
+  // Esc -> menuye doner ve HOLD gonderir
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.equal(aimModes[aimModes.length - 1], 'HOLD');
+});
+
+test('Neon Frenzy sahnesi: 6 ile acilir, FREE/HOLD modu gonderir ve Esc ile menuye doner', () => {
+  const { mgr, aimModes, getRecenterCount } = setupScenes();
+
+  mgr.handleEvent({ type: 'shortcut', index: 5 });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'frenzy');
+  assert.equal(getRecenterCount(), 1);
+  assert.equal(aimModes[aimModes.length - 1], 'FREE');
+
+  // Imlec + tiklama (dash) ile ilerler ve cizim hatasiz calisir
+  mgr.handleEvent({ type: 'aim', x: 640, y: 260 });
+  mgr.handleEvent({ type: 'click', x: 640, y: 260 });
+  mgr.update(40);
+  const ctxPlay = renderWithMockDom(mgr);
+  assert.ok(ctxPlay.texts.includes('NEON FRENZY'));
+
+  // Esc -> menuye doner ve HOLD gonderir
+  mgr.handleEvent({ type: 'menu' });
+  mgr.update(16);
+  assert.equal(mgr.getActiveName(), 'menu');
+  assert.equal(aimModes[aimModes.length - 1], 'HOLD');
 });

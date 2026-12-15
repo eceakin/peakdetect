@@ -1,9 +1,13 @@
-// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (Web Shooter / Peak Slice).
+// menu_scene.js - Neon Arcade oyun secim menusu sahnesi (6 oyun).
 
 import { createChooser, chooserHandle, createMenuLayout } from './menu_logic.js';
 import { loadBestScore as loadFruitBestScore } from './fruit_render.js';
+import { loadBestScore as loadSerpentBestScore } from './serpent_render.js';
+import { loadBestScore as loadTowerBestScore } from './tower_render.js';
+import { loadBestScore as loadBrickBestScore } from './brick_render.js';
+import { loadBestScore as loadFrenzyBestScore } from './frenzy_render.js';
 
-const MENU_HINT = '1 2 oyun seç · ← → Enter başla · Space ortala · fare / kart';
+const MENU_HINT = '1 2 3 4 5 6 oyun seç · ← → Enter başla · Space ortala · fare / kart';
 const SHOOTER_BEST_KEY = 'peakdetect.webshooter.best';
 
 function formatBestScore(score) {
@@ -210,6 +214,213 @@ function drawPeakSliceIcon(ctx, cx, cy) {
   ctx.restore();
 }
 
+function drawNeonSerpentIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // S-kivrimli neon isik yilani govdesi (camgobeginden pembeye)
+  const pts = [
+    [-34, 24],
+    [-22, 30],
+    [-8, 22],
+    [-2, 8],
+    [4, -8],
+    [16, -20],
+    [28, -16],
+  ];
+  for (let i = 0; i < pts.length; i += 1) {
+    const t = i / (pts.length - 1);
+    const [px, py] = pts[i];
+    const r = 4.2 + t * 5.2;
+    const red = Math.round(255 - (255 - 34) * t);
+    const grn = Math.round(43 + (230 - 43) * t);
+    const blu = Math.round(214 + (255 - 214) * t);
+    ctx.shadowColor = `rgb(${red}, ${grn}, ${blu})`;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = `rgb(${red}, ${grn}, ${blu})`;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Yilan basi gozleri
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(31, -19, 1.9, 0, Math.PI * 2);
+  ctx.arc(31, -13, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Onunde parlayan altin enerji kuresi
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath();
+  ctx.arc(36, 12, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(36, 12, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawNeonTowerIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Uc kademeli neon basamak
+  const steps = [
+    { x: -34, y: 26, w: 36, color: '#22e6ff' },
+    { x: 2, y: 6, w: 36, color: '#39ff88' },
+    { x: -24, y: -16, w: 36, color: '#ff2bd6' },
+  ];
+  for (const st of steps) {
+    ctx.shadowColor = st.color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = st.color;
+    drawRoundedRect(ctx, st.x, st.y, st.w, 7, 3.5);
+    ctx.fill();
+  }
+
+  // Ziplama yapan neon karakter (en ust basamagin uzerinde)
+  ctx.shadowColor = '#ff2bd6';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#ff2bd6';
+  ctx.beginPath();
+  ctx.arc(16, -24, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffd6f7';
+  ctx.beginPath();
+  ctx.arc(17, -25, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(14, -26, 1.8, 0, Math.PI * 2);
+  ctx.arc(20, -26, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Altin yildiz
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath();
+  ctx.arc(-22, -32, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawNeonBrickIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // 2 satir neon tugla
+  const rows = [
+    { y: -32, colors: ['#ff2bd6', '#ffd23f', '#22e6ff'] },
+    { y: -16, colors: ['#39ff88', '#ff9f1c', '#a855f7'] },
+  ];
+  for (const row of rows) {
+    for (let i = 0; i < 3; i += 1) {
+      const bx = -44 + i * 31;
+      ctx.fillStyle = row.colors[i];
+      drawRoundedRect(ctx, bx, row.y, 26, 11, 3);
+      ctx.fill();
+    }
+  }
+
+  // Parlayan top
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#22e6ff';
+  ctx.beginPath();
+  ctx.arc(8, 6, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(6.5, 4.5, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Altin neon raket
+  ctx.shadowColor = '#ffd23f';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffd23f';
+  drawRoundedRect(ctx, -32, 24, 64, 10, 5);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawNeonFrenzyIcon(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Buyuk neon mercan balik (sol/orta)
+  ctx.shadowColor = '#ff5e7e';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ff5e7e';
+  // Kuyruk
+  ctx.beginPath();
+  ctx.moveTo(-22, 0);
+  ctx.lineTo(-42, -16);
+  ctx.lineTo(-34, 0);
+  ctx.lineTo(-42, 16);
+  ctx.closePath();
+  ctx.fill();
+  // Govde
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(-6, 0, 24, 16, 0, 0, Math.PI * 2);
+  } else {
+    ctx.arc(-6, 0, 18, 0, Math.PI * 2);
+  }
+  ctx.fill();
+
+  // Goz
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(6, -4, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(7.4, -4, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Kucuk camgobegi av balik (sagda)
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#22e6ff';
+  ctx.beginPath();
+  ctx.arc(34, -4, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(26, -4);
+  ctx.lineTo(20, -10);
+  ctx.lineTo(20, 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kabarciklar
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffd23f';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(16, -24, 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(26, -30, 2.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawCrosshair(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -270,7 +481,19 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
     ctx.save();
     ctx.clip();
     const inner = ctx.createRadialGradient(x + w / 2, y + h * 0.42, 10, x + w / 2, y + h * 0.42, w * 0.65);
-    inner.addColorStop(0, item.id === 'shooter' ? 'rgba(57, 255, 136, 0.14)' : 'rgba(255, 159, 28, 0.14)');
+    const innerColor =
+      item.id === 'shooter'
+        ? 'rgba(57, 255, 136, 0.14)'
+        : item.id === 'serpent'
+          ? 'rgba(34, 230, 255, 0.14)'
+          : item.id === 'tower'
+            ? 'rgba(255, 43, 214, 0.14)'
+            : item.id === 'brick'
+              ? 'rgba(255, 210, 63, 0.14)'
+              : item.id === 'frenzy'
+                ? 'rgba(255, 94, 126, 0.14)'
+                : 'rgba(255, 159, 28, 0.14)';
+    inner.addColorStop(0, innerColor);
     inner.addColorStop(1, 'rgba(18, 6, 55, 0)');
     ctx.fillStyle = inner;
     ctx.fillRect(x, y, w, h);
@@ -283,18 +506,18 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   ctx.strokeStyle = isFocused ? item.accent : '#3b2a7a';
   ctx.stroke();
 
-  // Sol ust tus numarasi kutusu (1 / 2)
-  const badgeSize = 32;
-  const badgeX = x + 18;
-  const badgeY = y + 18;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 7);
+  // Sol ust tus numarasi kutusu (1..5)
+  const badgeSize = 26;
+  const badgeX = x + 14;
+  const badgeY = y + 12;
+  drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 6);
   ctx.fillStyle = 'rgba(11, 3, 38, 0.7)';
   ctx.fill();
   ctx.strokeStyle = item.accent;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  ctx.font = '400 16px Audiowide, sans-serif';
+  ctx.font = '400 13px Audiowide, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = item.accent;
@@ -302,39 +525,53 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
 
   // Nisanda rozeti (sag ust)
   if (isHovered) {
-    ctx.font = '700 12px Rajdhani, sans-serif';
+    ctx.font = '700 11px Rajdhani, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffd23f';
-    ctx.fillText('NİŞANDA', x + w - 18, badgeY + badgeSize / 2);
+    ctx.fillText('NİŞANDA', x + w - 14, badgeY + badgeSize / 2);
   }
 
-  // Ortadaki oyun simgesi
+  // Ortadaki oyun simgesi (iki satirli yerlesime uyumlu olcek)
   const iconCx = x + w / 2;
-  const iconCy = y + 92;
-  if (item.id === 'shooter') {
-    drawWebShooterIcon(ctx, iconCx, iconCy);
-  } else {
-    drawPeakSliceIcon(ctx, iconCx, iconCy);
+  const iconCy = y + 60;
+  ctx.save();
+  ctx.translate(iconCx, iconCy);
+  if (typeof ctx.scale === 'function') {
+    ctx.scale(0.66, 0.66);
   }
+  if (item.id === 'shooter') {
+    drawWebShooterIcon(ctx, 0, 0);
+  } else if (item.id === 'serpent') {
+    drawNeonSerpentIcon(ctx, 0, 0);
+  } else if (item.id === 'tower') {
+    drawNeonTowerIcon(ctx, 0, 0);
+  } else if (item.id === 'brick') {
+    drawNeonBrickIcon(ctx, 0, 0);
+  } else if (item.id === 'frenzy') {
+    drawNeonFrenzyIcon(ctx, 0, 0);
+  } else {
+    drawPeakSliceIcon(ctx, 0, 0);
+  }
+  ctx.restore();
 
   // Oyun adi (Audiowide, buyuk harf - Ingilizce ozel ad oldugu icin toUpperCase)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '400 24px Audiowide, sans-serif';
+  ctx.font = '400 15px Audiowide, sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 186);
+  ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 116);
 
   // Aciklama (Rajdhani, text-2)
-  ctx.font = '500 15px Rajdhani, sans-serif';
+  ctx.font = '500 13px Rajdhani, sans-serif';
   ctx.fillStyle = '#b9b0e6';
-  ctx.fillText(item.subtitle, x + w / 2, y + 214);
+  ctx.fillText(item.subtitle, x + w / 2, y + 137);
 
   // En yuksek skor (gold, Audiowide)
   if (bestScore > 0) {
-    ctx.font = '400 12px Audiowide, sans-serif';
+    ctx.font = '400 11px Audiowide, sans-serif';
     ctx.fillStyle = '#ffd23f';
-    ctx.fillText(`EN YÜKSEK · ${formatBestScore(bestScore)}`, x + w / 2, y + 246);
+    ctx.fillText(`EN YÜKSEK · ${formatBestScore(bestScore)}`, x + w / 2, y + 159);
   }
 
   ctx.restore();
@@ -346,6 +583,10 @@ export function createMenuScene() {
   let aim = { x: 0, y: 0 };
   let peakSliceBest = 0;
   let webShooterBest = 0;
+  let neonSerpentBest = 0;
+  let neonTowerBest = 0;
+  let neonBrickBest = 0;
+  let neonFrenzyBest = 0;
 
   function enter(sharedCtx) {
     shared = sharedCtx;
@@ -354,6 +595,10 @@ export function createMenuScene() {
     aim = { x: shared.width / 2, y: shared.height / 2 };
     peakSliceBest = loadFruitBestScore();
     webShooterBest = loadShooterBestScore();
+    neonSerpentBest = loadSerpentBestScore();
+    neonTowerBest = loadTowerBestScore();
+    neonBrickBest = loadBrickBestScore();
+    neonFrenzyBest = loadFrenzyBestScore();
     shared.ui.setHint(MENU_HINT);
     shared.ui.setLastEvent('Oyun seçim menüsü');
   }
@@ -426,7 +671,18 @@ export function createMenuScene() {
     // Oyun kartlari
     for (let i = 0; i < chooser.items.length; i += 1) {
       const item = chooser.items[i];
-      const best = item.id === 'fruit' ? peakSliceBest : webShooterBest;
+      const best =
+        item.id === 'fruit'
+          ? peakSliceBest
+          : item.id === 'serpent'
+            ? neonSerpentBest
+            : item.id === 'tower'
+              ? neonTowerBest
+              : item.id === 'brick'
+                ? neonBrickBest
+                : item.id === 'frenzy'
+                  ? neonFrenzyBest
+                  : webShooterBest;
       drawCard(
         ctx,
         item,
