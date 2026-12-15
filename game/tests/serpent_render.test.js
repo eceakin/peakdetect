@@ -154,7 +154,7 @@ test('NSR-4: renderSerpentScene save/restore dengelidir ve HUD + oyun bitti meti
 
   renderSerpentScene(ctx, state, fx, { bestScore: 150 });
   assert.equal(ctx.depth, 0, 'save/restore dengeli olmali');
-  assert.ok(ctx.texts.includes('NEON SERPENT'));
+  assert.ok(ctx.texts.includes('IŞIK YILANI'));
 
   state.gameOver = true;
   const chooser = createChooser(createGameOverLayout(state.width, state.height), {

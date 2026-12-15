@@ -70,7 +70,7 @@ export function createTowerScene() {
     selectChooser.focusedIndex = targetFocus;
 
     shared.ui.setHint(TOWER_SELECT_HINT);
-    shared.ui.setLastEvent('Neon Tower · Kule seçimi');
+    shared.ui.setLastEvent('Kule Tırmanışı · Kule seçimi');
   }
 
   function startStage(stageIndex) {

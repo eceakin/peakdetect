@@ -1430,7 +1430,7 @@ export function renderTowerSelectScene(
   ctx.fillStyle = '#ffffff';
   ctx.shadowColor = '#ff2bd6';
   ctx.shadowBlur = 22;
-  ctx.fillText('NEON TOWER', width / 2, 68);
+  ctx.fillText('KULE TIRMANIŞI', width / 2, 68);
   ctx.shadowBlur = 0;
 
   ctx.font = '700 15px Rajdhani, sans-serif';
@@ -2027,7 +2027,7 @@ function drawHud(ctx, state, bestScore) {
 
   ctx.font = '700 13px Rajdhani, sans-serif';
   ctx.fillStyle = stage.accent;
-  ctx.fillText(`${toTrUpper(stage.city)} · NEON TOWER`, width / 2, 46);
+  ctx.fillText(`${toTrUpper(stage.city)} · KULE TIRMANIŞI`, width / 2, 46);
 
   // Sag ust: Skor + En yuksek (HTML baglanti rozetinin altinda)
   ctx.textAlign = 'right';

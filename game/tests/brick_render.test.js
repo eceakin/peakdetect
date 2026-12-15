@@ -126,7 +126,7 @@ test('NBR-4: renderBrickScene save/restore dengelidir ve HUD + oyun bitti metinl
   const ctx = makeTrackingCtx();
   renderBrickScene(ctx, state, fx, { bestScore: 300, isNewBest: false });
   assert.equal(ctx.getDepth(), 0, 'save/restore dengeli olmali');
-  assert.ok(ctx.texts.includes('NEON BRICK'));
+  assert.ok(ctx.texts.includes('TUĞLA FIRTINASI'));
   assert.ok(ctx.texts.includes('SEVİYE 1'));
 
   state.gameOver = true;

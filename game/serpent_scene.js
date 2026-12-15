@@ -91,7 +91,7 @@ export function createSerpentScene() {
     resetGameOverChooser();
 
     shared.ui.setHint(SERPENT_HINT);
-    shared.ui.setLastEvent(`Neon Serpent başladı · ${getSerpentSkin(selectedSkinId).name}`);
+    shared.ui.setLastEvent(`Işık Yılanı başladı · ${getSerpentSkin(selectedSkinId).name}`);
   }
 
   function enter(sharedCtx) {
@@ -128,7 +128,7 @@ export function createSerpentScene() {
     isNewBest = false;
     wasGameOver = false;
     resetGameOverChooser();
-    shared.ui.setLastEvent('Neon Serpent yeniden başlatıldı');
+    shared.ui.setLastEvent('Işık Yılanı yeniden başlatıldı');
   }
 
   function handleShopChoice(chosenId) {

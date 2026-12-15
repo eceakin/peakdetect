@@ -555,12 +555,12 @@ function drawCard(ctx, item, isFocused, isHovered, bestScore) {
   }
   ctx.restore();
 
-  // Oyun adi (Audiowide, buyuk harf - Ingilizce ozel ad oldugu icin toUpperCase)
+  // Oyun adi (Audiowide, Turkce buyuk harf)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.font = '400 15px Audiowide, sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(item.title.toUpperCase(), x + w / 2, y + 116);
+  ctx.fillText(item.title.toLocaleUpperCase('tr-TR'), x + w / 2, y + 116);
 
   // Aciklama (Rajdhani, text-2)
   ctx.font = '500 13px Rajdhani, sans-serif';

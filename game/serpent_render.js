@@ -882,7 +882,7 @@ function drawHud(ctx, state, bestScore) {
 
   ctx.font = '700 13px Rajdhani, sans-serif';
   ctx.fillStyle = '#22e6ff';
-  ctx.fillText('NEON SERPENT', width / 2, 46);
+  ctx.fillText('IŞIK YILANI', width / 2, 46);
 
   // Sag ust: Skor + En yuksek (sag ustteki HTML baglanti rozetinin altinda)
   ctx.textAlign = 'right';
