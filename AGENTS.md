@@ -30,7 +30,7 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 | `docs/protocol.md` | UART satırları ve 16 byte'lık log çerçevesi. Protokolün tek doğru kaynağı |
 | `README.md` | Kurulum ve komutlar |
 
-## Şu anki durum (8 Aralık 2026)
+## Şu anki durum (15 Aralık 2026)
 
 - Adım 0–4 bitti: 7 core modülü, host testleri, `signals`/`replay`, Python araçları. Hepsi geçiyor.
 - Protokol Sürüm 2: `AIM` satırı tanımlandı (`line_aim`, `pdproto`, `event_check` + testler).
@@ -74,6 +74,14 @@ Her kabul edilen hareket UART'tan bir `EVT` satırı olarak gider. Tarayıcıdak
 - G6 (ikinci oyun belgeleri, MF2 tamam): `game/README.md`, `docs/oyun-mvp-plani.md`, `docs/ikinci-oyun-plani.md` (tamamlandı; G5 gerekmedi, kart B1 sonuçları ve bilinen küçük `event_check` notları eklendi) ve `docs/rapor-ek-ozellikler.md` güncellendi/eklendi.
 - G7a (Neon Arcade HTML çerçevesi): `game/index.html`, `game/main.js` ve `game/menu_scene.js` güncellendi; üst `.panel` sağ altta `D` ile açılan geliştirici paneline taşındı (`localStorage` `'pd.devPanel'`), çerçevesiz tam pencere 960:600 canvas + Rajdhani fontları, 6 durumlu bağlantı rozeti (`getConnectionBadgeState`), üst orta kapatılabilir bildirim (toast) ve 4 yeni test eklendi (107 oyun testi).
 - G7b (Neon Arcade canvas görünümü): `menu_scene.js`, `menu_logic.js`, `render.js`, `shooter_scene.js`, `fruit_render.js`, `index.html` ve `main.js` güncellendi; radyal mor zemin + retro güneş + pembe/camgöbeği perspektif ızgara, Audiowide parlayan `PEAKDETECT` başlığı, simgeli/parlayan neon menü kartları (Web Shooter yeşil, Peak Slice turuncu), iki oyunun Neon Arcade HUD + oyun bitti ekranları (sağ üst rozetle çakışmayan skor yerleşimi) ve `<kbd>` tuş kutulu ipucu satırı eklendi (107 oyun testi).
+- 6 oyunluk Neon Arcade paketi tamamlandı ve `main`'e birleştirildi (161 oyun testi; 2–6. oyunlar elde tutulan kart / fareyle `AIMMODE,FREE` modunda oynanır):
+  - **1. Web Shooter** (`shooter_scene.js`, `effects.js`, `render.js`): neon kırmızı tuğlalı duvar, neon düşmanlar ve parlayan `WEB`/`ICE`/`FIRE` efektleri.
+  - **2. Meyve Kılıcı** (`fruit_*`, eski adı Peak Slice): hızlı süpürmeyle meyve kesme.
+  - **3. Işık Yılanı** (`serpent_*`, eski adı Neon Serpent): 8 özgün ve anlamlı ücretsiz kostümlü **Solucan Mağazası** (`Kuzey Işıkları`, `Anadolu Ateşi`, `Ege Derinliği`, `Gece Orkidesi`, `Zümrüt Anka`, `Gökkuşağı Prizması`, `Samanyolu`, `Boğaz Gün Batımı`; `localStorage` `'peakdetect.neonserpent.skin'`).
+  - **4. Kule Tırmanışı** (`tower_*`, eski adı Neon Tower): 3 kule + şehir maskotları — Galata Kulesi (**Kedi**), İzmir Saat Kulesi (**Simit**), Bursa Tophane (**Tahanlı Pide**, gerçekçi taş fırın tasarımı).
+  - **5. Tuğla Fırtınası** (`brick_*`, eski adı Neon Brick): 5 retro neon tuğla dizilimi, zırhlı/altın tuğlalar, kombo ve 4 power-up (`W`, `3×`, `F`, `+`).
+  - **6. Büyük Lokma** (`frenzy_*`, eski adı Neon Frenzy): *Feeding Frenzy* tarzı 5 kademeli büyüme, yumuşak su altı hızı, gerçekçi 3D dönen balıklar ve köpekbalıkları (Resif, Kaplan, Büyük Beyaz, Megalodon), saldıran avcılar ve başta sakin olup zamanla artan zorluk eğrisi (`getDifficultyProfile`).
+- Menü başlığı sadeleştirildi (sol üstte yalnızca `MENÜ`, `BİLEĞİNLE OYNA` kaldırıldı; 2×3 6 kartlı düzen). `README.md` ve `game/README.md` 6 oyun + Protokol v4 ile güncellendi (#58).
 - Sıradaki işler: Adım 8 kayıt günü (bileklik), eşik ayarı (M4); demo derlemesi; 14 sistem testi kaydı ve rapor.
 - Bu bölümü her kilometre taşında güncelleyin.
 
