@@ -1498,11 +1498,16 @@ export function renderTowerSelectScene(
         ctx,
         stage.id,
         x + w / 2,
-        y + 178,
-        118,
+        y + 174,
+        114,
         unlocked ? stage.accent : '#584c82',
         unlocked ? 0.95 : 0.38,
       );
+
+      // Kuleye ozel sehir maskotu (Galata: Kedi, Izmir: Boyoz, Bursa: Tahanli Pide)
+      if (unlocked) {
+        drawStageMascot(ctx, stage.id, x + w - 42, y + 148, 16, 1, 0, false);
+      }
 
       if (!unlocked) {
         drawLockIcon(ctx, x + w / 2, y + 122);
@@ -1513,12 +1518,18 @@ export function renderTowerSelectScene(
       ctx.textBaseline = 'alphabetic';
       ctx.font = '400 16px Audiowide, sans-serif';
       ctx.fillStyle = unlocked ? '#ffffff' : '#7f74ad';
-      ctx.fillText(toTrUpper(stage.name), x + w / 2, y + 214);
+      ctx.fillText(toTrUpper(stage.name), x + w / 2, y + 206);
 
-      // Hedef kat
-      ctx.font = '700 14px Rajdhani, sans-serif';
+      // Hedef kat + karakter etiketi
+      ctx.font = '700 13px Rajdhani, sans-serif';
       ctx.fillStyle = unlocked ? stage.secondary : '#6b6096';
-      ctx.fillText(`HEDEF: ${stage.targetFloors} KAT`, x + w / 2, y + 238);
+      const mascotLabel =
+        stage.id === 'galata'
+          ? 'KEDİ'
+          : stage.id === 'izmir'
+            ? 'BOYOZ'
+            : 'TAHANLI PİDE';
+      ctx.fillText(`HEDEF: ${stage.targetFloors} KAT · ${mascotLabel}`, x + w / 2, y + 230);
 
       // Alt durum rozeti
       if (completed) {
@@ -1812,10 +1823,371 @@ function drawStars(ctx, state, clockMs) {
   }
 }
 
+/**
+ * Galata Kulesi maskotu: sevimli Istanbul tekir kedisi.
+ */
+function drawGalataCat(ctx, r, facing, clockMs, boosted) {
+  const dir = facing >= 0 ? 1 : -1;
+  const tailWag = Math.sin(clockMs * 0.01) * 3;
+  const glow = boosted ? '#39ff88' : '#ff9f1c';
+
+  ctx.save();
+
+  // Arkada kivrilan kedi kuyrugu
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = Math.max(3, r * 0.24);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-dir * r * 0.65, r * 0.35);
+  ctx.quadraticCurveTo(-dir * r * 1.45, r * 0.1 + tailWag, -dir * r * 1.15, -r * 0.65 + tailWag);
+  ctx.stroke();
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = Math.max(1.6, r * 0.12);
+  ctx.beginPath();
+  ctx.moveTo(-dir * r * 1.22, -r * 0.48 + tailWag);
+  ctx.lineTo(-dir * r * 1.15, -r * 0.65 + tailWag);
+  ctx.stroke();
+
+  // Patiler
+  ctx.fillStyle = '#fff7ed';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(-r * 0.42, r * 0.88, r * 0.3, r * 0.2, 0, 0, TWO_PI);
+    ctx.ellipse(r * 0.42, r * 0.88, r * 0.3, r * 0.2, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(-r * 0.42, r * 0.88, r * 0.24, 0, TWO_PI);
+    ctx.arc(r * 0.42, r * 0.88, r * 0.24, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // Sivri kedi kulaklari (sol ve sag)
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = boosted ? 22 : 12;
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.78, -r * 0.32);
+  ctx.lineTo(-r * 0.88, -r * 1.24);
+  ctx.lineTo(-r * 0.18, -r * 0.78);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(r * 0.78, -r * 0.32);
+  ctx.lineTo(r * 0.88, -r * 1.24);
+  ctx.lineTo(r * 0.18, -r * 0.78);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pembe ic kulaklar
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fda4af';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.7, -r * 0.45);
+  ctx.lineTo(-r * 0.78, -r * 1.02);
+  ctx.lineTo(-r * 0.32, -r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(r * 0.7, -r * 0.45);
+  ctx.lineTo(r * 0.78, -r * 1.02);
+  ctx.lineTo(r * 0.32, -r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+
+  // Yuvarlak tekir govde
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = boosted ? 22 : 12;
+  if (typeof ctx.createRadialGradient === 'function') {
+    const g = ctx.createRadialGradient(-r * 0.2, -r * 0.3, r * 0.1, 0, 0, r * 1.05);
+    g.addColorStop(0, '#fbbf24');
+    g.addColorStop(0.7, '#f59e0b');
+    g.addColorStop(1, '#c2410c');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = '#f59e0b';
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.98, 0, TWO_PI);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Alin tekir cizgileri
+  ctx.strokeStyle = '#9a3412';
+  ctx.lineWidth = Math.max(1.4, r * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.92);
+  ctx.lineTo(0, -r * 0.54);
+  ctx.moveTo(-r * 0.26, -r * 0.86);
+  ctx.lineTo(-r * 0.18, -r * 0.58);
+  ctx.moveTo(r * 0.26, -r * 0.86);
+  ctx.lineTo(r * 0.18, -r * 0.58);
+  ctx.stroke();
+
+  // Krem yanak/burun yamasi
+  const lookX = dir * r * 0.16;
+  ctx.fillStyle = '#fff7ed';
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(lookX, r * 0.26, r * 0.48, r * 0.36, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(lookX, r * 0.26, r * 0.38, 0, TWO_PI);
+  }
+  ctx.fill();
+
+  // Parlak yesil kedi gozleri
+  ctx.fillStyle = '#39ff88';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.3, -r * 0.12, r * 0.2, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.3, -r * 0.12, r * 0.2, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.fillStyle = '#090220';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.28, -r * 0.12, r * 0.11, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.32, -r * 0.12, r * 0.11, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.33, -r * 0.18, r * 0.06, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.27, -r * 0.18, r * 0.06, 0, TWO_PI);
+  ctx.fill();
+
+  // Pembe ucgen burun + sevimli agiz
+  ctx.fillStyle = '#fb7185';
+  ctx.beginPath();
+  ctx.moveTo(lookX - r * 0.12, r * 0.08);
+  ctx.lineTo(lookX + r * 0.12, r * 0.08);
+  ctx.lineTo(lookX, r * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Biyiklar
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = Math.max(1, r * 0.065);
+  ctx.beginPath();
+  ctx.moveTo(lookX - r * 0.36, r * 0.14);
+  ctx.lineTo(lookX - r * 0.92, r * 0.04);
+  ctx.moveTo(lookX - r * 0.36, r * 0.24);
+  ctx.lineTo(lookX - r * 0.9, r * 0.28);
+  ctx.moveTo(lookX + r * 0.36, r * 0.14);
+  ctx.lineTo(lookX + r * 0.92, r * 0.04);
+  ctx.moveTo(lookX + r * 0.36, r * 0.24);
+  ctx.lineTo(lookX + r * 0.9, r * 0.28);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Izmir Saat Kulesi maskotu: kat kat citir altin Izmir boyozu!
+ */
+function drawIzmirBoyoz(ctx, r, facing, clockMs, boosted) {
+  const dir = facing >= 0 ? 1 : -1;
+  const steam = Math.sin(clockMs * 0.008) * 2;
+  const glow = boosted ? '#39ff88' : '#ffd23f';
+
+  ctx.save();
+
+  // Ustten yukselen sicak firin buhari
+  ctx.strokeStyle = 'rgba(255, 248, 220, 0.45)';
+  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.28, -r * 0.98);
+  ctx.quadraticCurveTo(-r * 0.4 + steam, -r * 1.32, -r * 0.22, -r * 1.54);
+  ctx.moveTo(r * 0.24, -r * 0.96);
+  ctx.quadraticCurveTo(r * 0.36 - steam, -r * 1.28, r * 0.18, -r * 1.5);
+  ctx.stroke();
+
+  // Kat kat altin-kahverengi firin hamuru govdesi (hafif yastikli boyoz formu)
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = boosted ? 22 : 12;
+  if (typeof ctx.createRadialGradient === 'function') {
+    const g = ctx.createRadialGradient(-r * 0.22, -r * 0.28, r * 0.1, 0, r * 0.05, r * 1.18);
+    g.addColorStop(0, '#fde68a');
+    g.addColorStop(0.45, '#f59e0b');
+    g.addColorStop(0.82, '#b45309');
+    g.addColorStop(1, '#78350f');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = '#d97706';
+  }
+  ctx.beginPath();
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(0, r * 0.06, r * 1.16, r * 0.92, 0, 0, TWO_PI);
+  } else {
+    ctx.arc(0, 0, r * 1.02, 0, TWO_PI);
+  }
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Boyozun ikonik citir spiral katman cizgileri
+  ctx.strokeStyle = 'rgba(120, 53, 15, 0.72)';
+  ctx.lineWidth = Math.max(1.5, r * 0.095);
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.02, r * 0.8, Math.PI * 1.05, Math.PI * 1.92);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.06, r * 0.56, Math.PI * 0.95, Math.PI * 1.85);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-r * 0.06, -r * 0.12, r * 0.34, Math.PI * 1.1, Math.PI * 2.15);
+  ctx.stroke();
+
+  // Alt citir yaprak kenari
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = Math.max(1.2, r * 0.075);
+  ctx.beginPath();
+  ctx.arc(0, r * 0.08, r * 0.92, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+
+  // Sevimli gozler ve gulumseme
+  const lookX = dir * r * 0.14;
+  ctx.fillStyle = '#1c0f05';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.3, r * 0.08, r * 0.16, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.3, r * 0.08, r * 0.16, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.34, r * 0.03, r * 0.06, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.26, r * 0.03, r * 0.06, 0, TWO_PI);
+  ctx.fill();
+
+  // Pembe yanaklar + neseli agiz
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.48, r * 0.24, r * 0.13, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.48, r * 0.24, r * 0.13, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.strokeStyle = '#3b1506';
+  ctx.lineWidth = Math.max(1.3, r * 0.08);
+  ctx.beginPath();
+  ctx.arc(lookX, r * 0.22, r * 0.2, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Bursa Tophane maskotu: sicak susamli Bursa tahanli (tahinli) pidesi!
+ */
+function drawBursaTahanli(ctx, r, facing, clockMs, boosted) {
+  const dir = facing >= 0 ? 1 : -1;
+  const steam = Math.sin(clockMs * 0.0085 + 1) * 2;
+  const glow = boosted ? '#39ff88' : '#ff9f1c';
+
+  ctx.save();
+
+  // Sicak tahinli pide buhari
+  ctx.strokeStyle = 'rgba(255, 245, 220, 0.45)';
+  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.24, -r * 1.02);
+  ctx.quadraticCurveTo(-r * 0.36 + steam, -r * 1.36, -r * 0.18, -r * 1.56);
+  ctx.moveTo(r * 0.24, -r * 1.0);
+  ctx.quadraticCurveTo(r * 0.36 - steam, -r * 1.34, r * 0.18, -r * 1.54);
+  ctx.stroke();
+
+  // Dis kabarik kizarmis yuvarlak pide simidi
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = boosted ? 22 : 12;
+  if (typeof ctx.createRadialGradient === 'function') {
+    const g = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.2, 0, 0, r * 1.15);
+    g.addColorStop(0, '#fcd34d');
+    g.addColorStop(0.65, '#d97706');
+    g.addColorStop(1, '#92400e');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = '#d97706';
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.08, 0, TWO_PI);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Ortadaki bol parlak karamel-tahin cukuru
+  if (typeof ctx.createRadialGradient === 'function') {
+    const tg = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.08, 0, 0, r * 0.78);
+    tg.addColorStop(0, '#fef08a');
+    tg.addColorStop(0.42, '#eab308');
+    tg.addColorStop(0.82, '#a16207');
+    tg.addColorStop(1, '#713f12');
+    ctx.fillStyle = tg;
+  } else {
+    ctx.fillStyle = '#ca8a04';
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.76, 0, TWO_PI);
+  ctx.fill();
+
+  // Tahin icinde parlayan karamel kivrimi
+  ctx.strokeStyle = 'rgba(255, 251, 235, 0.55)';
+  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.52, -Math.PI * 0.85, -Math.PI * 0.15);
+  ctx.stroke();
+
+  // Kenar hamurunda susam tanecikleri
+  ctx.fillStyle = '#fffbeb';
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * TWO_PI + 0.2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92, Math.max(1.1, r * 0.075), 0, TWO_PI);
+    ctx.fill();
+  }
+
+  // Sevimli gozler ve gulumseme
+  const lookX = dir * r * 0.12;
+  ctx.fillStyle = '#1c0f05';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.26, -r * 0.04, r * 0.15, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.26, -r * 0.04, r * 0.15, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.3, -r * 0.09, r * 0.055, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.22, -r * 0.09, r * 0.055, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.5)';
+  ctx.beginPath();
+  ctx.arc(lookX - r * 0.42, r * 0.14, r * 0.11, 0, TWO_PI);
+  ctx.arc(lookX + r * 0.42, r * 0.14, r * 0.11, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.strokeStyle = '#3b1506';
+  ctx.lineWidth = Math.max(1.3, r * 0.08);
+  ctx.beginPath();
+  ctx.arc(lookX, r * 0.12, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawStageMascot(ctx, stageId, cx, cy, r, facing, clockMs, boosted) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (stageId === 'galata') {
+    drawGalataCat(ctx, r, facing, clockMs, boosted);
+  } else if (stageId === 'izmir') {
+    drawIzmirBoyoz(ctx, r, facing, clockMs, boosted);
+  } else {
+    drawBursaTahanli(ctx, r, facing, clockMs, boosted);
+  }
+  ctx.restore();
+}
+
 function drawPlayer(ctx, state, fx) {
-  const { player, cameraY } = state;
+  const { player, cameraY, stage } = state;
   const sx = player.x;
   const sy = player.y - cameraY;
+  const clockMs = fx ? fx.clockMs : state.timeMs || 0;
 
   if (fx && fx.trail.length > 0) {
     for (const tr of fx.trail) {
@@ -1842,39 +2214,8 @@ function drawPlayer(ctx, state, fx) {
     ctx.scale(scaleX, scaleY);
   }
 
-  const glow = player.boostMs > 0 ? '#39ff88' : '#ff2bd6';
-
-  ctx.fillStyle = '#22e6ff';
-  ctx.beginPath();
-  ctx.ellipse(-6, player.radius - 2, 5, 3.2, 0, 0, TWO_PI);
-  ctx.ellipse(6, player.radius - 2, 5, 3.2, 0, 0, TWO_PI);
-  ctx.fill();
-
-  ctx.shadowColor = glow;
-  ctx.shadowBlur = player.boostMs > 0 ? 24 : 16;
-  ctx.fillStyle = '#ff2bd6';
-  ctx.beginPath();
-  ctx.arc(0, 0, player.radius, 0, TWO_PI);
-  ctx.fill();
-
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#ffd6f7';
-  ctx.beginPath();
-  ctx.arc(player.facing * 2, -2, player.radius * 0.68, 0, TWO_PI);
-  ctx.fill();
-
-  const lookX = player.facing * 4.5;
-  ctx.fillStyle = '#090220';
-  ctx.beginPath();
-  ctx.arc(lookX - 3.5, -3.5, 2.7, 0, TWO_PI);
-  ctx.arc(lookX + 3.5, -3.5, 2.7, 0, TWO_PI);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(lookX - 2.8, -4.2, 1, 0, TWO_PI);
-  ctx.arc(lookX + 4.2, -4.2, 1, 0, TWO_PI);
-  ctx.fill();
+  const stageId = stage ? stage.id : 'galata';
+  drawStageMascot(ctx, stageId, 0, 0, player.radius, player.facing, clockMs, player.boostMs > 0);
 
   ctx.restore();
 }
