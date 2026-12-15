@@ -9,10 +9,10 @@ export const DEFAULT_SEED = 1;               // varsayilan PRNG tohumu
 export const ARENA_MARGIN_PX = 16;           // yan ve alt sinir boslugu (px)
 export const ARENA_TOP_PX = 66;              // ust HUD alani boslugu (px)
 
-export const FRENZY_INITIAL_LIVES = 3;       // baslangic cani (adet)
+export const FRENZY_INITIAL_LIVES = 4;       // baslangic cani (adet)
 export const FRENZY_MAX_LIVES = 5;           // en fazla can (adet)
-export const INVULN_DURATION_MS = 1600;      // hasar sonrasi dokunulmazlik suresi (ms)
-export const GROWTH_INVULN_MS = 900;         // buyume aninda kisa koruma suresi (ms)
+export const INVULN_DURATION_MS = 2100;      // hasar sonrasi dokunulmazlik suresi (ms)
+export const GROWTH_INVULN_MS = 1200;        // buyume aninda kisa koruma suresi (ms)
 
 export const PLAYER_BASE_SPEED_PX_S = 220;   // yumusak su alti yuzme en ust hizi (px/s)
 export const PLAYER_FOLLOW_GAIN = 3.5;       // imlece dogru yumusak hizlanma katsayisi (1/s)
@@ -24,21 +24,22 @@ export const DASH_DURATION_MS = 320;         // atilma (dash) suresi (ms)
 export const DASH_COOLDOWN_MS = 1400;        // atilma bekleme suresi (ms)
 export const DASH_SPEED_MULT = 1.72;         // yumusak atilma hiz carpani
 
-export const EAT_PADDING_PX = 6;             // kucuk balik yeme affedici payi (px)
-export const BITE_SHRINK_PX = 5;             // buyuk balik isirma affedici daraltma payi (px)
+export const EAT_PADDING_PX = 8;             // kucuk balik yeme affedici payi (px)
+export const BITE_SHRINK_PX = 8;             // buyuk balik isirma affedici daraltma payi (px)
 
-export const PREDATOR_DETECT_BASE_PX = 180;  // dusman baligin oyuncuyu fark etme mesafesi (px)
-export const PREDATOR_GIVEUP_PX = 330;       // dusman baligin takibi birakma mesafesi (px)
-export const PREDATOR_CHASE_MS = 1850;       // dusman saldiri/takip suresi (ms)
-export const PREDATOR_COOLDOWN_MS = 2300;    // saldiri sonrasi sakinlesme suresi (ms)
-export const PREDATOR_CHASE_MULT = 1.34;     // saldiri sirasinda hiz carpani (kacilabilir)
-export const PREY_FLEE_DIST_PX = 88;         // kucuk baligin kacmaya baslama mesafesi (px)
-export const PREY_FLEE_MULT = 1.14;          // kucuk balik kacis hiz carpani
+export const PREDATOR_DETECT_BASE_PX = 165;  // dusman baligin oyuncuyu fark etme mesafesi (px)
+export const PREDATOR_GIVEUP_PX = 295;       // dusman baligin takibi birakma mesafesi (px)
+export const PREDATOR_CHASE_MS = 1600;       // dusman saldiri/takip suresi (ms)
+export const PREDATOR_COOLDOWN_MS = 2800;    // saldiri sonrasi sakinlesme suresi (ms)
+export const PREDATOR_CHASE_MULT = 1.28;     // saldiri sirasinda en ust hiz carpani
+export const PREY_FLEE_DIST_PX = 76;         // kucuk baligin kacmaya baslama mesafesi (px)
+export const PREY_FLEE_MULT = 1.1;           // kucuk balik kacis hiz carpani
 
-export const WARNING_DURATION_MS = 950;      // kenardan gelecek buyuk avci uyari suresi (ms)
-export const FISH_SPAWN_INTERVAL_MS = 780;   // yeni balik dogum araligi (ms)
-export const MAX_FISH_COUNT = 18;            // ayni anda en fazla NPC balik (adet)
-export const MIN_PREY_COUNT = 6;             // ekranda her zaman en az yenilebilir balik (adet)
+export const WARNING_DURATION_MS = 1100;     // kenardan gelecek buyuk avci uyari suresi (ms)
+export const FISH_SPAWN_INTERVAL_MS = 860;   // yeni balik dogum araligi (ms)
+export const MAX_FISH_COUNT = 16;            // ayni anda en fazla NPC balik (adet)
+export const MIN_PREY_COUNT = 7;             // ekranda her zaman en az yenilebilir balik (adet)
+export const DIFFICULTY_RAMP_MS = 75000;     // zorlugun baslangictan tepeye ulasma suresi (ms)
 
 export const FRENZY_HOLD_MS = 1200;          // son yemeden sonra frenzy cubugu sabit kalma suresi (ms)
 export const FRENZY_DECAY_PER_S = 26;        // frenzy cubugu bosalma hizi (birim/s)
@@ -180,6 +181,28 @@ function createFishFromSpec(state, spec, side, y) {
   return fish;
 }
 
+/**
+ * Zaman ve oyuncu buyumesine gore kademeli zorluk profilini doner (basta sakin, zamanla artar).
+ */
+export function getDifficultyProfile(timeMs = 0, playerTier = 1) {
+  const timeProgress = clamp((Number(timeMs) || 0) / DIFFICULTY_RAMP_MS, 0, 1);
+  const tierBonus = clamp(((Number(playerTier) || 1) - 1) * 0.12, 0, 0.48);
+  const level = clamp(timeProgress * 0.72 + tierBonus, 0, 1);
+  const maxPredators = level < 0.2 ? 2 : level < 0.5 ? 3 : level < 0.8 ? 4 : 5;
+  const predatorChance = 0.14 + level * 0.22; // %14 -> %36
+  const detectScale = 0.62 + level * 0.38;    // basta daha kisa fark etme menzili
+  const chaseSpeedScale = 0.88 + level * 0.12;
+  const allowSharksEarly = (Number(timeMs) || 0) >= 12000 || (Number(playerTier) || 1) >= 2;
+  return {
+    level,
+    maxPredators,
+    predatorChance,
+    detectScale,
+    chaseSpeedScale,
+    allowSharksEarly,
+  };
+}
+
 function chooseFishTier(state, forcePrey = false) {
   const pTier = state.player.tier;
 
@@ -193,16 +216,22 @@ function chooseFishTier(state, forcePrey = false) {
     return Math.floor(nextRandom(state) * (maxPrey + 1));
   }
 
-  // Ekosistem dengesi: %62 yenilebilir av, %38 dusman avci
-  const roll = nextRandom(state);
-  if (roll < 0.62) {
+  const diff = getDifficultyProfile(state.timeMs, pTier);
+  const activePredators = state.fishes.filter((f) => f.tier >= pTier).length + state.warnings.length;
+
+  // Avci ust siniri dolduysa veya zar avdan yana dustuyse yenilebilir balik uret
+  if (activePredators >= diff.maxPredators || nextRandom(state) >= diff.predatorChance) {
     return chooseFishTier(state, true);
   }
-  // Dusman avci sec (oyuncu kademesinden 0 veya 1 ustu, en fazla tier 5)
+
+  // Dusman avci sec: ilk 12 saniyede (ve Tier 1'de) yalnizca Melek Baligi; sonra kopekbaliklari gelir!
   const minPred = Math.min(5, pTier);
+  if (!diff.allowSharksEarly && pTier === 1) {
+    return 1;
+  }
   const maxPred = Math.min(5, pTier + 1);
   if (minPred === maxPred) return minPred;
-  return nextRandom(state) < 0.7 ? minPred : maxPred;
+  return nextRandom(state) < 0.72 ? minPred : maxPred;
 }
 
 function spawnWaveFish(state, forcePrey = false) {
@@ -232,8 +261,8 @@ function spawnWaveFish(state, forcePrey = false) {
 
 function spawnInitialSchool(state) {
   const bounds = getOceanBounds(state.width, state.height);
-  // Baslangicta 7 sardalya + 1 melek baligi + 1 resif kopekbaligi ekranda olsun
-  for (let i = 0; i < 7; i += 1) {
+  // Basta sakin ve rahat: 8 yenilebilir sardalya + kenardan gelen tek 1 melek baligi
+  for (let i = 0; i < 8; i += 1) {
     const spec = FISH_SPECIES[0];
     const side = i % 2 === 0 ? 'left' : 'right';
     const y = bounds.minY + 35 + nextRandom(state) * (bounds.height - 70);
@@ -245,10 +274,7 @@ function spawnInitialSchool(state) {
     state.fishes.push(fish);
   }
   state.fishes.push(
-    createFishFromSpec(state, FISH_SPECIES[1], 'left', bounds.minY + 90 + nextRandom(state) * 140),
-  );
-  state.fishes.push(
-    createFishFromSpec(state, FISH_SPECIES[2], 'right', bounds.maxY - 120 - nextRandom(state) * 110),
+    createFishFromSpec(state, FISH_SPECIES[1], 'right', bounds.minY + 95 + nextRandom(state) * 140),
   );
 }
 
@@ -270,7 +296,7 @@ function spawnBonusItem(state) {
 
 function spawnMine(state) {
   if (state.mines.length >= MAX_MINES) return;
-  if (state.player.tier < 2 && state.timeMs < 14000) return;
+  if (state.player.tier < 2 || state.timeMs < 28000) return;
   const bounds = getOceanBounds(state.width, state.height);
   const side = nextRandom(state) < 0.5 ? 'left' : 'right';
   const dir = side === 'left' ? 1 : -1;
@@ -508,6 +534,7 @@ function stepOcean(state, stepMs) {
   }
 
   // NPC balik yapay zekasi, hareketi ve carpismasi
+  const diff = getDifficultyProfile(state.timeMs, p.tier);
   for (let i = state.fishes.length - 1; i >= 0; i -= 1) {
     const fish = state.fishes[i];
     const isPredator = fish.tier >= p.tier;
@@ -519,7 +546,7 @@ function stepOcean(state, stepMs) {
     fish.swimPhase += dtS * (4.2 + fish.baseSpeed * 0.02);
 
     if (isPredator) {
-      const detectDist = PREDATOR_DETECT_BASE_PX + fish.r * 1.3;
+      const detectDist = (PREDATOR_DETECT_BASE_PX + fish.r * 1.2) * diff.detectScale;
       if (fish.behavior === 'chase') {
         fish.chaseTimerMs -= stepMs;
         if (fish.chaseTimerMs <= 0 || dist > PREDATOR_GIVEUP_PX || p.invulnMs > 0) {
@@ -528,7 +555,7 @@ function stepOcean(state, stepMs) {
           fish.vx = fish.facing * fish.baseSpeed;
           fish.vy = 0;
         } else if (dist > 1) {
-          const chaseSpeed = fish.baseSpeed * PREDATOR_CHASE_MULT;
+          const chaseSpeed = fish.baseSpeed * PREDATOR_CHASE_MULT * diff.chaseSpeedScale;
           const tx = (dx / dist) * chaseSpeed;
           const ty = (dy / dist) * chaseSpeed;
           const turn = 1 - Math.exp(-3.4 * dtS);

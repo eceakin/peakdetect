@@ -11,6 +11,7 @@ import {
   FRENZY_LVL2_STREAK,
   PLAYER_GROWTH_TIERS,
   createFrenzyGame,
+  getDifficultyProfile,
   getFrenzyMultiplier,
   getOceanBounds,
   getPlayerTierInfo,
@@ -117,11 +118,11 @@ test('NF-4: dusman buyuk balik yakinlasinca saldiriya (chase) gecer ve isirinca 
   state.player.invulnMs = 0;
   state.aim = { x: state.player.x, y: state.player.y };
 
-  // Tier 2 dusman avci oyuncunun menzilinde
+  // Tier 2 dusman avci oyuncunun yakin menzilinde
   const predator = makeNpc({
     id: 201,
     tier: 2,
-    x: state.player.x + 120,
+    x: state.player.x + 95,
     y: state.player.y,
     vx: -120,
     facing: -1,
@@ -203,4 +204,23 @@ test('NF-7: inci, yildiz bonuslari ve deniz mayini dogru calisir; 0 canda gameOv
   assert.equal(state.score, 0);
   assert.equal(state.growth, 0);
   assert.equal(getPlayerTierInfo(0).tier, 1);
+});
+
+test('NF-8: zorluk basta sakin (az avci, kopekbaligi yok), zaman ve kademe ile kademeli artar', () => {
+  const early = getDifficultyProfile(0, 1);
+  const mid = getDifficultyProfile(30000, 2);
+  const late = getDifficultyProfile(75000, 4);
+
+  assert.equal(early.allowSharksEarly, false, 'ilk 12 saniyede kopekbaligi cikmamali');
+  assert.equal(mid.allowSharksEarly, true, 'sonrasinda kopekbaliklari gelmeli');
+  assert.ok(early.maxPredators < late.maxPredators);
+  assert.ok(early.predatorChance < mid.predatorChance && mid.predatorChance < late.predatorChance);
+  assert.ok(early.detectScale < late.detectScale);
+
+  // Baslangicta en fazla 1 avci ve bol yenilebilir balik olmali
+  const state = createFrenzyGame(101);
+  const predators = state.fishes.filter((f) => f.tier >= state.player.tier);
+  const prey = state.fishes.filter((f) => f.tier < state.player.tier);
+  assert.equal(predators.length, 1);
+  assert.ok(prey.length >= 7);
 });
