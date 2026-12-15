@@ -34,7 +34,7 @@ Pinlerin tek kaynağı `firmware/components/drivers/include/board_pins.h`, büt�
 | `host_tests/` | `core`'un Unity testleri, `replay` (kayıtları firmware'in kendi koduyla oynatır), `gen_signals` |
 | `bringup/` | Her sürücü için tek başına çalışan deneme programı (Adım 5) ve `README.md` |
 | `tools/` | Python araçları ve `idf.ps1` / `demo.ps1` |
-| `game/` | Tarayıcıda ekran oyunu (HTML + Canvas + düz JS, Web Serial) |
+| `game/` | Neon Arcade tarayıcı ekran oyunu (6 oyun modu, HTML + Canvas + düz JS, Web Serial) |
 | `docs/` | `protocol.md` (UART protokolü), yol haritası, öneri, `test_records/` (kartlı test kanıtları) |
 
 ## Gereksinimler
@@ -95,9 +95,9 @@ Bütün komutlar **normal PowerShell'de, depo kökünde** çalışır. ESP-IDF t
 ```powershell
 cmake -S host_tests -B build_host -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc   # yalnızca ilk kez
 cmake --build build_host
-ctest --test-dir build_host --output-on-failure
-python -m unittest discover tools/tests -v
-node --test "game/tests/*.test.js"
+ctest --test-dir build_host --output-on-failure      # 22 C host testi
+python -m unittest discover tools/tests -v           # 70 Python araç testi
+node --test "game/tests/*.test.js"                   # 161 ekran oyunu testi
 ```
 
 ## Araçlar (`tools/`)
@@ -114,21 +114,33 @@ LOG kaydı: kartı normal açın, `record.py`'ı başlatın, **sonra** butona ba
 Kayıt sürerken LOG modunda reset atmayın (yarım çerçeve ve sıra numarası sıfırlanması "kayıp" görünür).
 Kayıt adı kuralı ve analiz adımları: `docs/yol-haritasi.md` Adım 8.
 
-## Ekran oyunu
+## Ekran oyunu (Neon Arcade – 6 oyun)
 
 ```powershell
 cd game
 python -m http.server 8000
 ```
 
-Chrome/Edge'de `http://localhost:8000`. Fare = nişan, 1/2/3 = WEB/ICE/FIRE, Space = ortala.
-**Karta bağlan** ile COM portu seçilir (DTR/RTS kapalı açılır, kart reset atmaz); nişan bilek
-hareketiyle, büyüler hareketlerle gelir. **Kayıt aç** ile kaydedilmiş bir seri çıktı oynatılır.
+Chrome veya Edge'de `http://localhost:8000` adresini açın. Sayfa çerçevesiz 960×600 Neon Arcade menüsüyle açılır; teknik bilgiler, seri bağlantı ve kayıt oynatma araçları sağ altta **`D`** tuşuyla açılan geliştirici panelindedir.
+
+| Tuş | Oyun | Öne çıkan özellikler |
+|---|---|---|
+| `1` | **Web Shooter** | Neon kırmızı tuğla arena; örümcek (`1: WEB`), büyücü mermisi yansıtma (`2: ICE`), golem (`3: FIRE`) |
+| `2` | **Meyve Kılıcı** | Hızlı süpürmeyle meyve kesme, kombo çarpanı, bomba ve 5 can (`AIMMODE,FREE`) |
+| `3` | **Işık Yılanı** | Enerji küreleri, tuzaklar ve 8 özgün ücretsiz kostümlü **Solucan Mağazası** (`localStorage` kayıtlı) |
+| `4` | **Kule Tırmanışı** | 3 kule & şehir maskotu: Galata Kulesi (**Kedi**), İzmir Saat Kulesi (**Simit**), Bursa Tophane (**Tahanlı Pide**) |
+| `5` | **Tuğla Fırtınası** | 5 retro neon tuğla dizilimi, zırhlı/altın tuğlalar, seri kombo ve 4 power-up (`W`, `3×`, `F`, `+`) |
+| `6` | **Büyük Lokma** | 5 kademeli büyüme zinciri, 3D dönen gerçekçi balık/köpekbalıkları, saldıran avcılar ve kademeli zorluk |
+
+- **Kontroller:** `1–6` veya `← / →` + `Enter` / fare ile oyun seçimi, `Space` = nişanı ortala, `Esc` = önceki ekran / menü, `D` = geliştirici paneli.
+- **Kart / Web Serial:** Sağ üstteki **KARTI BAĞLA** rozetiyle COM portu seçilir (115200 baud, DTR/RTS kapalı, kart reset atmaz). Serbest nişan isteyen oyunlarda (2–6) karta otomatik `AIMMODE,FREE`, menü ve Web Shooter'da `AIMMODE,HOLD` gönderilir.
+- **Kayıt oynatma:** Geliştirici panelindeki (`D`) **Kayıt aç** ile kaydedilmiş bir seri çıktı oynatılır. Ayrıntılar `game/README.md` içindedir.
 
 ## UART protokolü
 
-`docs/protocol.md` tek doğru kaynaktır: `BOOT`, `EVT`, `AIM` (50 Hz nişan), `CFG`, `CAL`, `ERR`,
-`STAT` satırları ve LOG modunun 16 byte'lık çerçevesi (Protokol Sürüm 3).
+`docs/protocol.md` tek doğru kaynaktır (Protokol **Sürüm 4**): kart → PC `BOOT`, `EVT`, `AIM` (50 Hz nişan),
+`CFG`, `CAL`, `ERR`, `STAT` satırları, PC ↔ kart `AIMMODE,FREE` / `AIMMODE,HOLD` komutu ve LOG modunun
+16 byte'lık ikili çerçevesi.
 
 ## Sık karşılaşılan sorunlar
 
